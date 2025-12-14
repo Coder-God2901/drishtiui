@@ -13,7 +13,7 @@ import { MapSection } from "./components/MapSection";
 import { AchievementSection } from "./components/AchievementSection";
 import { FeatureCard } from "./components/FeatureCard";
 import { ModuleCard } from "./components/ModuleCard";
-import { EventHub } from "./components/EventHub";
+import { EventHub, DetailView } from "./components/EventHub";
 import { OperationsCommandCenter } from "./components/OperationsCommandCenter";
 import { EventCommandCenter } from "./components/EventCommandCenter";
 import { AttendeeDashboard } from "./components/AttendeeDashboard";
@@ -37,6 +37,7 @@ export default function App() {
   );
   const [isFAQOpen, setIsFAQOpen] = useState(false);
   const [isVolunteerOpen, setIsVolunteerOpen] = useState(false);
+  const [eventHubInitialView, setEventHubInitialView] = useState<DetailView>('none');
 
   // New organizer-centric state similar to DrishtiX-clone
   const [organizerView, setOrganizerView] = useState<"home" | "event-dashboard">(
@@ -119,6 +120,7 @@ export default function App() {
   };
 
   const handleCreateEvent = () => {
+    setEventHubInitialView('create-event');
     setIsEventHubOpen(true);
   };
 
@@ -182,7 +184,15 @@ export default function App() {
       )}
 
       {/* Event Hub Modal */}
-      {isEventHubOpen && <EventHub onClose={() => setIsEventHubOpen(false)} />}
+      {isEventHubOpen && (
+        <EventHub
+          onClose={() => {
+            setIsEventHubOpen(false);
+            setEventHubInitialView('none');
+          }}
+          initialView={eventHubInitialView}
+        />
+      )}
 
       {/* Operations Command Center Modal (fallback) */}
       {isOperationsOpen && (

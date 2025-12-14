@@ -19,13 +19,15 @@ import { EventSidebar } from './EventSidebar';
 import { LaunchLivePage } from './LaunchLivePage';
 import { SchedulePage } from './SchedulePage';
 import { VolunteerManagementPage } from './VolunteerManagementPage';
+import { EventCreationForm } from './EventCreationForm';
 
 interface EventHubProps {
   onClose: () => void;
+  initialView?: DetailView;
 }
 
 type TabView = 'myevents' | 'workflow' | 'tools';
-type DetailView =
+export type DetailView =
   | 'none'
   | 'create-event'
   | 'venue-mapper'
@@ -41,10 +43,11 @@ type DetailView =
   | 'volunteer-dispatch'
   | 'drishti-ai';
 
-export function EventHub({ onClose }: EventHubProps) {
+export function EventHub({ onClose, initialView = 'none' }: EventHubProps) {
   const [activeTab, setActiveTab] = useState<TabView>('myevents');
-  const [detailView, setDetailView] = useState<DetailView>('none');
+  const [detailView, setDetailView] = useState<DetailView>(initialView);
   const [sidebarView, setSidebarView] = useState<string>('dashboard');
+  const [selectedEventType, setSelectedEventType] = useState<any>(null);
 
   const tabs = [
     { id: 'myevents', label: 'My Events', icon: Calendar },
@@ -176,7 +179,24 @@ export function EventHub({ onClose }: EventHubProps) {
   const renderDetailView = () => {
     switch (detailView) {
       case 'create-event':
-        return <EventTypeSelection onSelectType={() => {}} onBack={handleBackToMain} />;
+        if (selectedEventType) {
+          return (
+            <EventCreationForm
+              eventType={selectedEventType}
+              onBack={() => setSelectedEventType(null)}
+              onSave={(data) => {
+                console.log('Event saved:', data);
+                handleBackToMain();
+              }}
+            />
+          );
+        }
+        return (
+          <EventTypeSelection
+            onSelectType={(type) => setSelectedEventType(type)}
+            onBack={handleBackToMain}
+          />
+        );
       case 'venue-mapper':
         return <VenueMapperView onBack={handleBackToMain} />;
       case 'schedule-teams':
