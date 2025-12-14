@@ -15,11 +15,13 @@ import { FeatureCard } from "./components/FeatureCard";
 import { ModuleCard } from "./components/ModuleCard";
 import { EventHub } from "./components/EventHub";
 import { OperationsCommandCenter } from "./components/OperationsCommandCenter";
+import { EventCommandCenter } from "./components/EventCommandCenter";
 import { AttendeeDashboard } from "./components/AttendeeDashboard";
 import { FAQChatbot } from "./components/FAQChatbot";
-import { VolunteerManagement } from "./components/VolunteerManagement";
+import VolunteerManagement from "./components/VolunteerManagement";
 import LandingPage from "./components/LandingPage";
 import { Login } from "./components/Login";
+import { OrganizerHome } from "./components/OrganizerHome";
 
 type AppState = "landing" | "login" | "dashboard";
 
@@ -36,6 +38,12 @@ export default function App() {
   const [isFAQOpen, setIsFAQOpen] = useState(false);
   const [isVolunteerOpen, setIsVolunteerOpen] = useState(false);
 
+  // New organizer-centric state similar to DrishtiX-clone
+  const [organizerView, setOrganizerView] = useState<"home" | "event-dashboard">(
+    "home"
+  );
+  const [selectedEventId, setSelectedEventId] = useState<string | null>(null);
+
   // Handle login navigation from landing page
   const handleLoginClick = (userType: "organizer" | "attendee") => {
     setSelectedUserType(userType);
@@ -46,6 +54,11 @@ export default function App() {
   const handleLoginSuccess = (userType: "organizer" | "attendee") => {
     setViewMode(userType);
     setAppState("dashboard");
+    // Ensure organizer lands on MyEventsView after login
+    if (userType === 'organizer') {
+      setOrganizerView('home');
+      setSelectedEventId(null);
+    }
   };
 
   // Show landing page
@@ -94,65 +107,97 @@ export default function App() {
       </>
     );
   }
+  // Organizer-focused handlers
+  const handleSelectEvent = (eventId: string) => {
+    setSelectedEventId(eventId);
+    setOrganizerView("event-dashboard");
+  };
+
+  const handleBackToHome = () => {
+    setOrganizerView("home");
+    setSelectedEventId(null);
+  };
+
+  const handleCreateEvent = () => {
+    setIsEventHubOpen(true);
+  };
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-slate-50 via-blue-50/30 to-indigo-50/20">
-      {/* Header */}
-      <header className="bg-white border-b border-slate-200 sticky top-0 z-50 shadow-sm">
-        <div className="max-w-7xl mx-auto px-6 py-4">
-          <div className="flex justify-between items-center">
-            <div>
-              <h1 className="text-slate-900 flex items-center gap-2">
-                <div className="w-10 h-10 bg-gradient-to-br from-blue-600 to-indigo-600 rounded-lg flex items-center justify-center">
-                  <Calendar className="w-6 h-6 text-white" />
+      {/* Organizer View header/layout differs when in event-centric flow */}
+      {organizerView === "home" ? (
+        <>
+          <header className="bg-white border-b border-slate-200 sticky top-0 z-50 shadow-sm">
+            <div className="max-w-7xl mx-auto px-6 py-4">
+              <div className="flex justify-between items-center">
+                <div>
+                  <h1 className="text-slate-900 flex items-center gap-2">
+                    <div className="w-10 h-10 bg-gradient-to-br from-blue-600 to-indigo-600 rounded-lg flex items-center justify-center">
+                      <Calendar className="w-6 h-6 text-white" />
+                    </div>
+                    DrishtiX Event Platform
+                  </h1>
+                  <p className="text-slate-600 text-sm mt-1">Intelligent Event Management & Safety Monitoring</p>
                 </div>
-                Dashboard
-              </h1>
-              <p className="text-slate-600 text-sm mt-1">
-                Event Management Platform - Organizer View
-              </p>
-            </div>
-            <div className="flex items-center gap-3">
-              <div className="px-4 py-2 bg-gradient-to-r from-blue-50 to-indigo-50 border border-blue-200 rounded-lg">
-                <p className="text-sm text-slate-600">Logged in as</p>
-                <p className="text-sm font-semibold text-blue-700">
-                  Event Organizer
-                </p>
+                <div className="flex items-center gap-3">
+                  <button
+                    onClick={() => setViewMode('attendee')}
+                    className="px-4 py-2.5 bg-gradient-to-r from-blue-600 to-indigo-600 text-white rounded-lg hover:from-blue-700 hover:to-indigo-700 transition-all duration-200 flex items-center gap-2 shadow-md hover:shadow-lg"
+                  >
+                    <Users className="w-4 h-4" />
+                    Switch to Attendee View
+                  </button>
+                </div>
               </div>
-              <button
-                className="ml-4 px-4 py-2 bg-red-100 text-red-700 rounded-lg border border-red-200 hover:bg-red-200 transition-all"
-                onClick={() => {
-                  setAppState("landing");
-                  setViewMode("organizer");
-                }}
-              >
-                Logout
-              </button>
             </div>
-          </div>
-        </div>
-      </header>
+          </header>
 
-      {/* Main Content */}
-      <main className="max-w-7xl mx-auto px-6 py-8">
-        <DashboardView
-          onOpenEventHub={() => setIsEventHubOpen(true)}
-          onOpenOperations={() => setIsOperationsOpen(true)}
-          onOpenVolunteer={() => setIsVolunteerOpen(true)}
-        />
-      </main>
+          {/* Organizer Home - use existing MyEventsView as the home listing */}
+          <main>
+            <div className="max-w-7xl mx-auto px-6 py-8">
+              <OrganizerHome onSelectEvent={handleSelectEvent} onCreateEvent={handleCreateEvent} />
+            </div>
+          </main>
+        </>
+      ) : (
+        <>
+          {/* Event Command Center - clone-style container with sidebar */}
+          {selectedEventId && (
+            <EventCommandCenter
+              eventId={selectedEventId}
+              onBack={handleBackToHome}
+              onCreateEvent={handleCreateEvent}
+            />
+          )}
+
+          {/* Floating switch to attendee view */}
+          <button
+            onClick={() => setViewMode('attendee')}
+            className="fixed top-6 right-6 px-4 py-2.5 bg-white border-2 border-blue-600 text-blue-700 rounded-lg hover:bg-blue-50 transition-all duration-200 flex items-center gap-2 shadow-lg z-50"
+          >
+            <Users className="w-4 h-4" />
+            Attendee View
+          </button>
+        </>
+      )}
 
       {/* Event Hub Modal */}
       {isEventHubOpen && <EventHub onClose={() => setIsEventHubOpen(false)} />}
 
-      {/* Operations Command Center Modal */}
+      {/* Operations Command Center Modal (fallback) */}
       {isOperationsOpen && (
         <OperationsCommandCenter onClose={() => setIsOperationsOpen(false)} />
       )}
 
       {/* Volunteer Management Modal */}
       {isVolunteerOpen && (
-        <VolunteerManagement onClose={() => setIsVolunteerOpen(false)} />
+        <div className="fixed inset-0 bg-black/40 backdrop-blur-sm z-50 flex items-center justify-center">
+          <div className="bg-white w-[min(1100px,92vw)] max-h-[85vh] rounded-2xl shadow-2xl overflow-hidden border border-slate-200">
+            <div className="overflow-auto" style={{ maxHeight: '85vh' }}>
+              <VolunteerManagement onClose={() => setIsVolunteerOpen(false)} />
+            </div>
+          </div>
+        </div>
       )}
 
       {/* FAQ Floating Button */}

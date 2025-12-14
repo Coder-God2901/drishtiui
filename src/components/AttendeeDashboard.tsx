@@ -15,13 +15,17 @@ import {
   Activity,
   AlertTriangle,
   CheckCircle2,
+  Check,
+  TrendingUp,
+  BarChart3,
+  Zap,
 } from "lucide-react";
 import { SmartSafetyMapSystem } from "./SmartSafetyMapSystem";
+import { AccessibleNavigationMap } from "./AccessibleNavigationMap";
 import { NavigationRouting } from "./NavigationRouting";
-import { EventInformation } from "./EventInformation";
 import { DrishtiXIntelligenceLayer } from "./DrishtiXIntelligenceLayer";
 import { AccessibleNavigationSystem } from "./AccessibleNavigationSystem";
-import { FindAndHelpSystem } from "./FindAndHelpSystem";
+import { FindAndHelpSystem, Tab } from "./FindAndHelpSystem";
 import { MedicalAssistanceSystem } from "./MedicalAssistanceSystem";
 import { AttendeeEventHub } from "./AttendeeEventHub";
 
@@ -35,11 +39,12 @@ export function AttendeeDashboard({
   onLogout,
 }: AttendeeDashboardProps) {
   const [showNavigation, setShowNavigation] = useState(false);
-  const [showEventInfo, setShowEventInfo] = useState(false);
   const [showAccessibleNav, setShowAccessibleNav] = useState(false);
   const [showFindHelp, setShowFindHelp] = useState(false);
+  const [findHelpInitialTab, setFindHelpInitialTab] = useState<Tab>('find-person');
   const [showMedicalHelp, setShowMedicalHelp] = useState(false);
   const [showEventHub, setShowEventHub] = useState(false);
+  const [isAccessibleMode, setIsAccessibleMode] = useState(false);
 
   const notifications = [
     {
@@ -101,7 +106,7 @@ export function AttendeeDashboard({
   }
 
   if (showFindHelp) {
-    return <FindAndHelpSystem onBack={() => setShowFindHelp(false)} />;
+    return <FindAndHelpSystem onBack={() => setShowFindHelp(false)} initialTab={findHelpInitialTab} />;
   }
 
   if (showAccessibleNav) {
@@ -117,10 +122,6 @@ export function AttendeeDashboard({
         <DrishtiXIntelligenceLayer />
       </>
     );
-  }
-
-  if (showEventInfo) {
-    return <EventInformation onBack={() => setShowEventInfo(false)} />;
   }
 
   return (
@@ -144,6 +145,37 @@ export function AttendeeDashboard({
               </p>
             </div>
             <div className="flex items-center gap-3">
+              {/* Accessible Mode Toggle */}
+              <div 
+                className={`flex items-center gap-3 mr-4 p-1.5 rounded-full border-2 transition-all duration-300 ${
+                  isAccessibleMode 
+                    ? 'bg-teal-50 border-teal-200 pr-2' 
+                    : 'bg-slate-50 border-slate-200 pr-4'
+                }`}
+              >
+                <button
+                  onClick={() => setIsAccessibleMode(!isAccessibleMode)}
+                  className={`relative w-14 h-8 rounded-full transition-all duration-300 shadow-inner ${
+                    isAccessibleMode ? 'bg-gradient-to-r from-teal-500 to-emerald-500' : 'bg-slate-300'
+                  }`}
+                >
+                  <div className={`absolute top-1 left-1 w-6 h-6 bg-white rounded-full shadow-md transition-all duration-300 flex items-center justify-center ${
+                    isAccessibleMode ? 'translate-x-6' : 'translate-x-0'
+                  }`}>
+                    {isAccessibleMode ? (
+                      <Accessibility className="w-4 h-4 text-teal-600" />
+                    ) : (
+                      <Accessibility className="w-4 h-4 text-slate-400" />
+                    )}
+                  </div>
+                </button>
+                <span className={`text-sm font-semibold select-none cursor-pointer ${
+                  isAccessibleMode ? 'text-teal-700' : 'text-slate-600'
+                }`} onClick={() => setIsAccessibleMode(!isAccessibleMode)}>
+                  Accessible Mode
+                </span>
+              </div>
+
               <div className="px-4 py-2 bg-gradient-to-r from-purple-50 to-pink-50 border border-purple-200 rounded-lg">
                 <p className="text-sm text-slate-600">Logged in as</p>
                 <p className="text-sm font-semibold text-purple-700">
@@ -156,6 +188,13 @@ export function AttendeeDashboard({
               >
                 Logout
               </button>
+              <button
+                onClick={() => setShowEventHub(true)}
+                className="ml-4 px-4 py-2 bg-gradient-to-r from-indigo-600 to-purple-600 text-white rounded-lg hover:shadow-lg hover:scale-105 transition-all flex items-center gap-2"
+              >
+                <Sparkles className="w-4 h-4" />
+                Explore
+              </button>
             </div>
           </div>
         </div>
@@ -163,9 +202,13 @@ export function AttendeeDashboard({
 
       {/* Main Content */}
       <main className="max-w-7xl mx-auto px-6 py-8">
-        {/* Smart Safety Map System */}
+        {/* Smart Safety Map System or Accessible Map */}
         <div className="mb-8">
-          <SmartSafetyMapSystem onNavigate={handleNavigateToSafeRoute} />
+          {isAccessibleMode ? (
+            <AccessibleNavigationMap />
+          ) : (
+            <SmartSafetyMapSystem onNavigate={handleNavigateToSafeRoute} />
+          )}
         </div>
 
         {/* Quick Actions */}
@@ -205,35 +248,157 @@ export function AttendeeDashboard({
             </div>
           </div>
 
-          {/* Quick Stats */}
-          <div className="grid grid-cols-1 md:grid-cols-4 gap-6">
-            <div className="bg-white rounded-xl shadow-sm border border-slate-200 p-6 hover:shadow-md transition-all duration-200">
-              <div className="w-12 h-12 bg-blue-100 rounded-lg flex items-center justify-center mb-4">
-                <Calendar className="w-6 h-6 text-blue-600" />
+          {/* Live Statistics */}
+          <div>
+            <h3 className="text-slate-900 mb-4">Live Event Statistics</h3>
+            <div className="grid grid-cols-1 md:grid-cols-4 gap-6">
+              {/* Current Attendance */}
+              <div className="bg-white rounded-xl shadow-sm border border-slate-200 p-6">
+                <div className="flex items-center justify-between mb-4">
+                  <p className="text-slate-600 text-sm">Current Attendance</p>
+                  <Users className="w-4 h-4 text-slate-400" />
+                </div>
+                <p className="text-slate-900 text-3xl mb-2">38,618</p>
+                <div className="flex items-center gap-2 text-sm text-slate-600 mb-3">
+                  <span>of 50,000 expected</span>
+                </div>
+                <div className="w-full bg-slate-200 rounded-full h-2">
+                  <div className="bg-gradient-to-r from-blue-500 to-purple-500 h-2 rounded-full" style={{ width: '77%' }} />
+                </div>
+                <p className="text-blue-600 text-sm mt-2">77% capacity</p>
               </div>
-              <p className="text-slate-600 text-sm mb-1">Events Today</p>
-              <p className="text-slate-900 text-2xl">12</p>
+
+              {/* Peak Attendance */}
+              <div className="bg-white rounded-xl shadow-sm border border-slate-200 p-6">
+                <div className="flex items-center justify-between mb-4">
+                  <p className="text-slate-600 text-sm">Peak Attendance</p>
+                  <TrendingUp className="w-4 h-4 text-slate-400" />
+                </div>
+                <p className="text-slate-900 text-3xl mb-2">46,000</p>
+                <div className="flex items-center gap-2 text-sm mb-3">
+                  <span className="px-2 py-1 bg-green-100 text-green-700 rounded text-xs">92.0% capacity</span>
+                </div>
+                <p className="text-slate-600 text-sm">All-time high for this event</p>
+              </div>
+
+              {/* Check-in Rate */}
+              <div className="bg-white rounded-xl shadow-sm border border-slate-200 p-6">
+                <div className="flex items-center justify-between mb-4">
+                  <p className="text-slate-600 text-sm">Check-in Rate</p>
+                  <Zap className="w-4 h-4 text-slate-400" />
+                </div>
+                <p className="text-slate-900 text-3xl mb-2">164/min</p>
+                <div className="flex items-center gap-2 text-sm mb-3">
+                  <div className="w-3 h-3 bg-orange-500 rounded-full" />
+                  <span className="text-slate-600">Entry throughput</span>
+                </div>
+                <p className="text-green-600 text-sm">Avg dwell time: 248min</p>
+              </div>
+
+              {/* Venue Capacity */}
+              <div className="bg-white rounded-xl shadow-sm border border-slate-200 p-6">
+                <div className="flex items-center justify-between mb-4">
+                  <p className="text-slate-600 text-sm">Venue Capacity</p>
+                  <MapPin className="w-4 h-4 text-slate-400" />
+                </div>
+                <p className="text-slate-900 text-3xl mb-2">50,000</p>
+                <div className="grid grid-cols-2 gap-2 text-sm">
+                  <div className="px-2 py-1 bg-blue-50 rounded text-center">
+                    <p className="text-blue-600">6 Zones</p>
+                  </div>
+                  <div className="px-2 py-1 bg-purple-50 rounded text-center">
+                    <p className="text-purple-600">5 Gates</p>
+                  </div>
+                </div>
+                <p className="text-slate-600 text-sm mt-3">Maximum venue capacity</p>
+              </div>
             </div>
-            <div className="bg-white rounded-xl shadow-sm border border-slate-200 p-6 hover:shadow-md transition-all duration-200">
-              <div className="w-12 h-12 bg-purple-100 rounded-lg flex items-center justify-center mb-4">
-                <Star className="w-6 h-6 text-purple-600" />
-              </div>
-              <p className="text-slate-600 text-sm mb-1">Favorites</p>
-              <p className="text-slate-900 text-2xl">5</p>
+          </div>
+
+          {/* Event Timeline */}
+          <div className="bg-white rounded-xl shadow-sm border border-slate-200 p-6">
+            <h3 className="text-slate-900 mb-6 flex items-center gap-2">
+              <Calendar className="w-5 h-5 text-blue-600" />
+              Event Timeline
+            </h3>
+            <div className="space-y-6">
+              {[
+                { time: 'Feb 15, 10:30 PM', title: 'Event Start', status: 'completed', icon: <CheckCircle2 className="w-5 h-5" /> },
+                { time: 'Feb 15, 11:00 PM', title: 'Opening Performance', status: 'completed', icon: <CheckCircle2 className="w-5 h-5" /> },
+                { time: 'Feb 16, 12:30 AM', title: 'Headliner Performance', status: 'live', icon: <Activity className="w-5 h-5" /> },
+                { time: 'Feb 16, 02:00 AM', title: 'DJ Set Begins', status: 'upcoming', icon: <Clock className="w-5 h-5" /> },
+                { time: 'Feb 16, 05:00 AM', title: 'Event End', status: 'upcoming', icon: <Clock className="w-5 h-5" /> },
+              ].map((event, index) => (
+                <div key={index} className="flex items-start gap-4">
+                  <div className={`w-12 h-12 rounded-lg flex items-center justify-center ${
+                    event.status === 'completed' ? 'bg-green-100 text-green-600' :
+                    event.status === 'live' ? 'bg-purple-100 text-purple-600' :
+                    'bg-slate-100 text-slate-600'
+                  }`}>
+                    {event.icon}
+                  </div>
+                  <div className="flex-1">
+                    <div className="flex items-center gap-3 mb-1">
+                      <p className="text-slate-900">{event.title}</p>
+                      {event.status === 'live' && (
+                        <span className="px-2.5 py-1 bg-red-100 text-red-700 rounded-full text-xs flex items-center gap-1">
+                          <span className="w-2 h-2 bg-red-500 rounded-full animate-pulse" />
+                          LIVE NOW
+                        </span>
+                      )}
+                    </div>
+                    <p className="text-slate-600 text-sm">{event.time}</p>
+                  </div>
+                </div>
+              ))}
             </div>
-            <div className="bg-white rounded-xl shadow-sm border border-slate-200 p-6 hover:shadow-md transition-all duration-200">
-              <div className="w-12 h-12 bg-pink-100 rounded-lg flex items-center justify-center mb-4">
-                <Heart className="w-6 h-6 text-pink-600" />
+          </div>
+
+          {/* Flow Metrics */}
+          <div className="bg-white rounded-xl shadow-sm border border-slate-200 p-6">
+            <h3 className="text-slate-900 mb-6 flex items-center gap-2">
+              <BarChart3 className="w-5 h-5 text-blue-600" />
+              Flow Metrics
+            </h3>
+            <div className="space-y-6">
+              <div>
+                <div className="flex items-center justify-between mb-3">
+                  <div>
+                    <p className="text-slate-900">Entry Rate</p>
+                    <p className="text-slate-600 text-sm">People per minute</p>
+                  </div>
+                  <p className="text-3xl text-slate-900">164</p>
+                </div>
+                <div className="w-full bg-slate-200 rounded-full h-3">
+                  <div className="bg-gradient-to-r from-green-500 to-emerald-500 h-3 rounded-full" style={{ width: '82%' }} />
+                </div>
               </div>
-              <p className="text-slate-600 text-sm mb-1">Saved Spots</p>
-              <p className="text-slate-900 text-2xl">8</p>
-            </div>
-            <div className="bg-white rounded-xl shadow-sm border border-slate-200 p-6 hover:shadow-md transition-all duration-200">
-              <div className="w-12 h-12 bg-amber-100 rounded-lg flex items-center justify-center mb-4">
-                <Bell className="w-6 h-6 text-amber-600" />
+
+              <div>
+                <div className="flex items-center justify-between mb-3">
+                  <div>
+                    <p className="text-slate-900">Exit Rate</p>
+                    <p className="text-slate-600 text-sm">People per minute</p>
+                  </div>
+                  <p className="text-3xl text-slate-900">44</p>
+                </div>
+                <div className="w-full bg-slate-200 rounded-full h-3">
+                  <div className="bg-gradient-to-r from-orange-500 to-red-500 h-3 rounded-full" style={{ width: '44%' }} />
+                </div>
               </div>
-              <p className="text-slate-600 text-sm mb-1">Notifications</p>
-              <p className="text-slate-900 text-2xl">3</p>
+
+              <div>
+                <div className="flex items-center justify-between mb-3">
+                  <div>
+                    <p className="text-slate-900">Avg Dwell Time</p>
+                    <p className="text-slate-600 text-sm">Minutes average</p>
+                  </div>
+                  <p className="text-3xl text-slate-900">262</p>
+                </div>
+                <div className="w-full bg-slate-200 rounded-full h-3">
+                  <div className="bg-gradient-to-r from-blue-500 to-purple-500 h-3 rounded-full" style={{ width: '87%' }} />
+                </div>
+              </div>
             </div>
           </div>
 
@@ -241,39 +406,12 @@ export function AttendeeDashboard({
           <div>
             <h3 className="text-slate-900 mb-4">Quick Access</h3>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-              {/* Event Hub - PRIMARY FEATURE */}
-              <div
-                onClick={() => setShowEventHub(true)}
-                className="group bg-gradient-to-br from-purple-500 to-indigo-600 rounded-2xl p-8 text-white shadow-lg hover:shadow-2xl transition-all duration-200 hover:-translate-y-1 cursor-pointer col-span-1 md:col-span-2"
-              >
-                <div className="flex items-start justify-between mb-6">
-                  <div className="w-16 h-16 bg-white/20 backdrop-blur-sm rounded-xl flex items-center justify-center">
-                    <Sparkles className="w-8 h-8" />
-                  </div>
-                  <div className="flex flex-col gap-2">
-                    <div className="px-3 py-1 bg-white/20 backdrop-blur-sm rounded-full text-sm">
-                      Popular
-                    </div>
-                    <div className="flex items-center gap-1 bg-yellow-500/80 px-2 py-1 rounded-full text-xs">
-                      <Star className="w-3 h-3" />
-                      <span>Featured</span>
-                    </div>
-                  </div>
-                </div>
-                <h2 className="text-2xl mb-2">🎫 Explore Events</h2>
-                <p className="text-purple-100 mb-6">
-                  Discover, register, and attend events near you • Browse • Buy
-                  tickets • Rate experiences
-                </p>
-                <button className="group/btn flex items-center gap-2 text-white hover:gap-3 transition-all duration-200">
-                  <span className="text-lg">Browse Events</span>
-                  <ChevronRight className="w-5 h-5 group-hover/btn:translate-x-1 transition-transform" />
-                </button>
-              </div>
-
               {/* Medical Help - URGENT/PRIORITY FEATURE */}
               <div
-                onClick={() => setShowFindHelp(true)}
+                onClick={() => {
+                  setFindHelpInitialTab('find-person');
+                  setShowFindHelp(true);
+                }}
                 className="group bg-gradient-to-br from-rose-500 to-pink-600 rounded-2xl p-8 text-white shadow-lg hover:shadow-xl transition-all duration-200 hover:-translate-y-1 cursor-pointer"
               >
                 <div className="flex items-start justify-between mb-6">
@@ -322,115 +460,6 @@ export function AttendeeDashboard({
                   <ChevronRight className="w-5 h-5 group-hover/btn:translate-x-1 transition-transform" />
                 </button>
               </div>
-
-              {/* Accessible Navigation */}
-              <div className="group bg-gradient-to-br from-teal-500 to-blue-600 rounded-2xl p-8 text-white shadow-lg hover:shadow-xl transition-all duration-200 hover:-translate-y-1">
-                <div className="flex items-start justify-between mb-6">
-                  <div className="w-16 h-16 bg-white/20 backdrop-blur-sm rounded-xl flex items-center justify-center">
-                    <Accessibility className="w-8 h-8" />
-                  </div>
-                  <div className="px-3 py-1 bg-white/20 backdrop-blur-sm rounded-full text-sm">
-                    Inclusive
-                  </div>
-                </div>
-                <h2 className="text-2xl mb-2">Accessible Routes</h2>
-                <p className="text-teal-100 mb-6">
-                  Safe navigation designed for everyone&apos;s comfort and needs
-                </p>
-                <button
-                  onClick={() => setShowAccessibleNav(true)}
-                  className="group/btn flex items-center gap-2 text-white hover:gap-3 transition-all duration-200"
-                >
-                  <span className="text-lg">Enable Accessible Mode</span>
-                  <ChevronRight className="w-5 h-5 group-hover/btn:translate-x-1 transition-transform" />
-                </button>
-              </div>
-
-              {/* Event Information */}
-              <div className="group bg-gradient-to-br from-blue-500 to-indigo-600 rounded-2xl p-8 text-white shadow-lg hover:shadow-xl transition-all duration-200 hover:-translate-y-1">
-                <div className="flex items-start justify-between mb-6">
-                  <div className="w-16 h-16 bg-white/20 backdrop-blur-sm rounded-xl flex items-center justify-center">
-                    <Info className="w-8 h-8" />
-                  </div>
-                  <div className="px-3 py-1 bg-white/20 backdrop-blur-sm rounded-full text-sm">
-                    Info
-                  </div>
-                </div>
-                <h2 className="text-2xl mb-2">Event Information</h2>
-                <p className="text-blue-100 mb-6">
-                  View schedule, lineup, and important event details
-                </p>
-                <button
-                  onClick={() => setShowEventInfo(true)}
-                  className="group/btn flex items-center gap-2 text-white hover:gap-3 transition-all duration-200"
-                >
-                  <span className="text-lg">View Details</span>
-                  <ChevronRight className="w-5 h-5 group-hover/btn:translate-x-1 transition-transform" />
-                </button>
-              </div>
-            </div>
-          </div>
-
-          {/* Upcoming Events */}
-          <div className="bg-white rounded-xl shadow-sm border border-slate-200 p-6">
-            <div className="flex items-center justify-between mb-6">
-              <h3 className="text-slate-900">Happening Soon</h3>
-              <button className="text-blue-600 hover:text-blue-700 text-sm transition-colors">
-                View All
-              </button>
-            </div>
-            <div className="space-y-4">
-              {[
-                {
-                  time: "6:00 PM",
-                  stage: "Main Stage",
-                  artist: "The Midnight Riders",
-                  type: "Live Performance",
-                  genre: "Rock",
-                },
-                {
-                  time: "7:30 PM",
-                  stage: "DJ Arena",
-                  artist: "DJ Nexus",
-                  type: "Electronic Set",
-                  genre: "EDM",
-                },
-                {
-                  time: "9:00 PM",
-                  stage: "Acoustic Lounge",
-                  artist: "Sarah Williams",
-                  type: "Acoustic Session",
-                  genre: "Folk",
-                },
-              ].map((event, index) => (
-                <div
-                  key={index}
-                  className="flex items-center gap-4 p-4 bg-gradient-to-r from-slate-50 to-white rounded-xl border border-slate-200 hover:border-blue-300 hover:shadow-md transition-all duration-200"
-                >
-                  <div className="w-16 h-16 bg-gradient-to-br from-purple-100 to-pink-100 rounded-lg flex items-center justify-center flex-shrink-0">
-                    <Clock className="w-6 h-6 text-purple-600" />
-                  </div>
-                  <div className="flex-1">
-                    <div className="flex items-center gap-2 mb-1">
-                      <span className="text-blue-600 text-sm">
-                        {event.time}
-                      </span>
-                      <span className="text-slate-400">•</span>
-                      <span className="text-slate-600 text-sm">
-                        {event.stage}
-                      </span>
-                      <span className="px-2 py-0.5 bg-purple-100 text-purple-700 text-xs rounded-full">
-                        {event.genre}
-                      </span>
-                    </div>
-                    <p className="text-slate-900 mb-1">{event.artist}</p>
-                    <p className="text-slate-600 text-sm">{event.type}</p>
-                  </div>
-                  <button className="p-2 bg-slate-100 hover:bg-slate-200 rounded-lg transition-all duration-200">
-                    <Heart className="w-5 h-5 text-slate-600" />
-                  </button>
-                </div>
-              ))}
             </div>
           </div>
 
@@ -591,6 +620,23 @@ export function AttendeeDashboard({
           </div>
         </div>
       </main>
+
+      {/* SOS Floating Button */}
+      <button
+        onClick={() => {
+          setFindHelpInitialTab('request-volunteer');
+          setShowFindHelp(true);
+        }}
+        className="fixed bottom-8 left-8 z-50 flex items-center gap-3 px-6 py-4 bg-gradient-to-r from-red-600 to-rose-600 text-white rounded-full shadow-2xl hover:shadow-red-500/30 hover:scale-105 transition-all group border-2 border-white/20"
+      >
+        <div className="bg-white/20 p-2 rounded-full group-hover:rotate-12 transition-transform">
+          <AlertTriangle className="w-6 h-6 text-white" />
+        </div>
+        <div className="text-left">
+          <p className="text-xs font-medium text-red-100 uppercase tracking-wider">Emergency</p>
+          <p className="text-lg font-bold">SOS Help</p>
+        </div>
+      </button>
     </div>
   );
 }
