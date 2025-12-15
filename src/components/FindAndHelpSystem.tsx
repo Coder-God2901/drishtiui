@@ -33,7 +33,7 @@ interface FindAndHelpSystemProps {
   onBack: () => void;
 }
 
-type Tab = 'find-person' | 'request-volunteer' | 'medical-help';
+export type Tab = 'find-person' | 'request-volunteer' | 'medical-help';
 type RequestStatus = 'idle' | 'sending' | 'waiting' | 'accepted' | 'declined' | 'tracking';
 type VolunteerStatus = 'idle' | 'searching' | 'assigned' | 'approaching' | 'nearby' | 'arrived';
 
@@ -50,8 +50,13 @@ interface LocationData {
   lastUpdated: number;
 }
 
-export function FindAndHelpSystem({ onBack }: FindAndHelpSystemProps) {
-  const [activeTab, setActiveTab] = useState<Tab>('find-person');
+interface FindAndHelpSystemProps {
+  onBack: () => void;
+  initialTab?: Tab;
+}
+
+export function FindAndHelpSystem({ onBack, initialTab = 'find-person' }: FindAndHelpSystemProps) {
+  const [activeTab, setActiveTab] = useState<Tab>(initialTab);
   
   // Find Person State
   const [personName, setPersonName] = useState('');
