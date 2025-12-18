@@ -272,15 +272,15 @@ export function DrishtiXIntelligenceLayer({
       <div className="fixed right-6 top-1/3 z-40">
         <button
           onClick={() => setShowEnergyPanel(!showEnergyPanel)}
-          className="bg-white rounded-l-2xl shadow-2xl p-3 hover:bg-slate-50 transition-all duration-200 border-l-4 border-purple-500"
+          className="bg-white rounded-l-2xl shadow-2xl p-4 hover:bg-slate-50 transition-all duration-200 border-l-4 border-purple-500"
         >
-          <div className="flex items-center gap-2">
+          <div className="flex flex-col items-center gap-2">
             {showEnergyPanel ? (
-              <ChevronUp className="w-5 h-5 text-purple-600" />
+              <ChevronUp className="w-6 h-6 text-purple-600" />
             ) : (
               <>
-                <Activity className="w-5 h-5 text-purple-600" />
-                <span className="text-sm text-slate-900 writing-vertical-rl">
+                <Activity className="w-6 h-6 text-purple-600 animate-pulse" />
+                <span className="text-xs font-bold text-purple-600 transform -rotate-90 whitespace-nowrap origin-center mt-8">
                   Energy Index
                 </span>
               </>
@@ -289,7 +289,7 @@ export function DrishtiXIntelligenceLayer({
         </button>
 
         {showEnergyPanel && (
-          <div className="absolute right-full mr-3 top-0 w-96 bg-white rounded-2xl shadow-2xl border-2 border-slate-200 overflow-hidden animate-in slide-in-from-right duration-300">
+          <div className="fixed right-6 top-24 w-96 bg-white rounded-2xl shadow-2xl border-2 border-slate-200 overflow-hidden animate-in slide-in-from-right duration-300 z-50">
             <div className="bg-gradient-to-r from-purple-600 to-indigo-600 p-5 text-white">
               <div className="flex items-center justify-between mb-2">
                 <div className="flex items-center gap-2">

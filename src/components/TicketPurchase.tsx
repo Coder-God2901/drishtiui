@@ -1,6 +1,17 @@
-import { useState } from 'react';
-import { ArrowLeft, User, Mail, Phone, CreditCard, Check, Loader, Shield, Ticket } from 'lucide-react';
-import type { EventType } from './AttendeeEventHub';
+import { useState } from "react";
+import {
+  ArrowLeft,
+  User,
+  Mail,
+  Phone,
+  CreditCard,
+  Check,
+  Loader,
+  Shield,
+  Ticket,
+  AlertCircle,
+} from "lucide-react";
+import type { EventType } from "./AttendeeEventHub";
 
 interface TicketPurchaseProps {
   event: EventType;
@@ -8,17 +19,55 @@ interface TicketPurchaseProps {
   onComplete: () => void;
 }
 
-export function TicketPurchase({ event, onBack, onComplete }: TicketPurchaseProps) {
-  const [name, setName] = useState('Akshat Kumar');
-  const [email, setEmail] = useState('akshat@example.com');
-  const [phone, setPhone] = useState('+91 98765 43210');
+export function TicketPurchase({
+  event,
+  onBack,
+  onComplete,
+}: TicketPurchaseProps) {
+  const [name, setName] = useState("Akshat Kumar");
+  const [email, setEmail] = useState("akshat@example.com");
+  const [phone, setPhone] = useState("+91 98765 43210");
   const [quantity, setQuantity] = useState(1);
   const [processing, setProcessing] = useState(false);
   const [success, setSuccess] = useState(false);
+  const [errors, setErrors] = useState<{
+    name?: string;
+    email?: string;
+    phone?: string;
+  }>({});
 
   const totalAmount = event.price * quantity;
 
+  const validateForm = () => {
+    const newErrors: { name?: string; email?: string; phone?: string } = {};
+
+    if (!name.trim()) {
+      newErrors.name = "Name is required";
+    } else if (name.trim().length < 2) {
+      newErrors.name = "Name must be at least 2 characters";
+    }
+
+    if (!email.trim()) {
+      newErrors.email = "Email is required";
+    } else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      newErrors.email = "Please enter a valid email address";
+    }
+
+    if (!phone.trim()) {
+      newErrors.phone = "Phone number is required";
+    } else if (!/^[\d\s+()-]{10,}$/.test(phone)) {
+      newErrors.phone = "Please enter a valid phone number";
+    }
+
+    setErrors(newErrors);
+    return Object.keys(newErrors).length === 0;
+  };
+
   const handlePurchase = () => {
+    if (!validateForm()) {
+      return;
+    }
+
     setProcessing(true);
 
     setTimeout(() => {
@@ -26,7 +75,9 @@ export function TicketPurchase({ event, onBack, onComplete }: TicketPurchaseProp
       setSuccess(true);
 
       // Store ticket in localStorage
-      const existingTickets = JSON.parse(localStorage.getItem('eventTickets') || '[]');
+      const existingTickets = JSON.parse(
+        localStorage.getItem("eventTickets") || "[]"
+      );
       const newTicket = {
         id: `ticket-${Date.now()}`,
         eventId: event.id,
@@ -39,10 +90,10 @@ export function TicketPurchase({ event, onBack, onComplete }: TicketPurchaseProp
         purchaseDate: new Date().toLocaleDateString(),
         entryGate: event.bestGate,
         qrCode: `QR-${Date.now()}-${event.id}`,
-        status: 'active'
+        status: "active",
       };
       existingTickets.push(newTicket);
-      localStorage.setItem('eventTickets', JSON.stringify(existingTickets));
+      localStorage.setItem("eventTickets", JSON.stringify(existingTickets));
 
       setTimeout(() => {
         onComplete();
@@ -59,8 +110,12 @@ export function TicketPurchase({ event, onBack, onComplete }: TicketPurchaseProp
               <Check className="w-10 h-10 text-white" />
             </div>
             <h2 className="text-slate-900 text-3xl mb-3">🎉 Success!</h2>
-            <p className="text-slate-600 text-lg mb-2">{event.isFree ? 'Registration' : 'Ticket purchased'} successfully</p>
-            <p className="text-slate-500 mb-6">Your ticket has been confirmed</p>
+            <p className="text-slate-600 text-lg mb-2">
+              {event.isFree ? "Registration" : "Ticket purchased"} successfully
+            </p>
+            <p className="text-slate-500 mb-6">
+              Your ticket has been confirmed
+            </p>
 
             <div className="bg-gradient-to-r from-purple-50 to-indigo-50 rounded-xl p-5 mb-6 border-2 border-purple-200">
               <div className="flex items-center justify-between mb-2">
@@ -76,7 +131,9 @@ export function TicketPurchase({ event, onBack, onComplete }: TicketPurchaseProp
               </div>
             </div>
 
-            <p className="text-slate-600 text-sm">Redirecting to your tickets...</p>
+            <p className="text-slate-600 text-sm">
+              Redirecting to your tickets...
+            </p>
           </div>
         </div>
       </div>
@@ -96,7 +153,9 @@ export function TicketPurchase({ event, onBack, onComplete }: TicketPurchaseProp
               <ArrowLeft className="w-6 h-6 text-slate-700" />
             </button>
             <div className="flex-1">
-              <h1 className="text-slate-900">{event.isFree ? 'Register for Event' : 'Purchase Ticket'}</h1>
+              <h1 className="text-slate-900">
+                {event.isFree ? "Register for Event" : "Purchase Ticket"}
+              </h1>
               <p className="text-slate-600 text-sm">{event.name}</p>
             </div>
           </div>
@@ -110,46 +169,99 @@ export function TicketPurchase({ event, onBack, onComplete }: TicketPurchaseProp
           <div className="lg:col-span-2 space-y-6">
             {/* Personal Information */}
             <div className="bg-white rounded-2xl shadow-lg border-2 border-slate-200 p-8">
-              <h3 className="text-slate-900 text-2xl mb-6">Personal Information</h3>
+              <h3 className="text-slate-900 text-2xl mb-6">
+                Personal Information
+              </h3>
 
               <div className="space-y-4">
                 <div>
-                  <label className="block text-slate-700 mb-2">Full Name</label>
+                  <label className="block text-slate-700 mb-2 font-medium">
+                    Full Name
+                  </label>
                   <div className="relative">
                     <User className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-slate-400" />
                     <input
                       type="text"
                       value={name}
-                      onChange={(e) => setName(e.target.value)}
-                      className="w-full pl-11 pr-4 py-3 border-2 border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-purple-500 focus:border-purple-500"
+                      onChange={(e) => {
+                        setName(e.target.value);
+                        if (errors.name)
+                          setErrors({ ...errors, name: undefined });
+                      }}
+                      className={`w-full pl-11 pr-4 py-3 border-2 rounded-xl focus:outline-none focus:ring-2 transition-all ${
+                        errors.name
+                          ? "border-red-300 focus:border-red-500 focus:ring-red-200"
+                          : "border-slate-300 focus:border-purple-500 focus:ring-purple-200"
+                      }`}
+                      placeholder="Enter your full name"
                     />
                   </div>
+                  {errors.name && (
+                    <div className="flex items-center gap-1 mt-1 text-red-600 text-sm">
+                      <AlertCircle className="w-4 h-4" />
+                      <span>{errors.name}</span>
+                    </div>
+                  )}
                 </div>
 
                 <div>
-                  <label className="block text-slate-700 mb-2">Email Address</label>
+                  <label className="block text-slate-700 mb-2 font-medium">
+                    Email Address
+                  </label>
                   <div className="relative">
                     <Mail className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-slate-400" />
                     <input
                       type="email"
                       value={email}
-                      onChange={(e) => setEmail(e.target.value)}
-                      className="w-full pl-11 pr-4 py-3 border-2 border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-purple-500 focus:border-purple-500"
+                      onChange={(e) => {
+                        setEmail(e.target.value);
+                        if (errors.email)
+                          setErrors({ ...errors, email: undefined });
+                      }}
+                      className={`w-full pl-11 pr-4 py-3 border-2 rounded-xl focus:outline-none focus:ring-2 transition-all ${
+                        errors.email
+                          ? "border-red-300 focus:border-red-500 focus:ring-red-200"
+                          : "border-slate-300 focus:border-purple-500 focus:ring-purple-200"
+                      }`}
+                      placeholder="your.email@example.com"
                     />
                   </div>
+                  {errors.email && (
+                    <div className="flex items-center gap-1 mt-1 text-red-600 text-sm">
+                      <AlertCircle className="w-4 h-4" />
+                      <span>{errors.email}</span>
+                    </div>
+                  )}
                 </div>
 
                 <div>
-                  <label className="block text-slate-700 mb-2">Phone Number</label>
+                  <label className="block text-slate-700 mb-2 font-medium">
+                    Phone Number
+                  </label>
                   <div className="relative">
                     <Phone className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-slate-400" />
                     <input
                       type="tel"
                       value={phone}
-                      onChange={(e) => setPhone(e.target.value)}
-                      className="w-full pl-11 pr-4 py-3 border-2 border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-purple-500 focus:border-purple-500"
+                      onChange={(e) => {
+                        setPhone(e.target.value);
+                        if (errors.phone)
+                          setErrors({ ...errors, phone: undefined });
+                      }}
+                      className={`w-full pl-11 pr-4 py-3 border-2 rounded-xl focus:outline-none focus:ring-2 transition-all ${
+                        errors.phone
+                          ? "border-red-300 focus:border-red-500 focus:ring-red-200"
+                          : "border-slate-300 focus:border-purple-500 focus:ring-purple-200"
+                      }`}
+                      placeholder="+91 98765 43210"
                     />
                   </div>
+                  {errors.phone && (
+                    <div className="flex items-center gap-1 mt-1 text-red-600 text-sm">
+                      <AlertCircle className="w-4 h-4" />
+                      <span>{errors.phone}</span>
+                    </div>
+                  )}
                 </div>
               </div>
             </div>
@@ -190,7 +302,9 @@ export function TicketPurchase({ event, onBack, onComplete }: TicketPurchaseProp
                     </div>
                     <div className="flex-1">
                       <p className="text-slate-900">Credit / Debit Card</p>
-                      <p className="text-slate-600 text-sm">Visa, Mastercard, Rupay</p>
+                      <p className="text-slate-600 text-sm">
+                        Visa, Mastercard, Rupay
+                      </p>
                     </div>
                     <div className="w-5 h-5 bg-purple-600 rounded-full flex items-center justify-center">
                       <div className="w-2 h-2 bg-white rounded-full" />
@@ -203,7 +317,9 @@ export function TicketPurchase({ event, onBack, onComplete }: TicketPurchaseProp
                     </div>
                     <div className="flex-1">
                       <p className="text-slate-900">UPI</p>
-                      <p className="text-slate-600 text-sm">Pay using UPI apps</p>
+                      <p className="text-slate-600 text-sm">
+                        Pay using UPI apps
+                      </p>
                     </div>
                   </button>
 
@@ -257,7 +373,9 @@ export function TicketPurchase({ event, onBack, onComplete }: TicketPurchaseProp
                   {event.isFree ? (
                     <span className="text-green-600 text-2xl">FREE</span>
                   ) : (
-                    <span className="text-slate-900 text-3xl">₹{totalAmount}</span>
+                    <span className="text-slate-900 text-3xl">
+                      ₹{totalAmount}
+                    </span>
                   )}
                 </div>
               </div>
@@ -275,7 +393,11 @@ export function TicketPurchase({ event, onBack, onComplete }: TicketPurchaseProp
                 ) : (
                   <>
                     <Shield className="w-5 h-5" />
-                    <span>{event.isFree ? 'Complete Registration' : 'Proceed to Pay'}</span>
+                    <span>
+                      {event.isFree
+                        ? "Complete Registration"
+                        : "Proceed to Pay"}
+                    </span>
                   </>
                 )}
               </button>

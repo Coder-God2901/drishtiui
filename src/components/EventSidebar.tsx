@@ -28,36 +28,125 @@ interface EventSidebarProps {
   isLive: boolean;
 }
 
-export function EventSidebar({ currentView, onNavigate, isLive }: EventSidebarProps) {
+export function EventSidebar({
+  currentView,
+  onNavigate,
+  isLive,
+}: EventSidebarProps) {
   const liveOperationsItems = [
-    { id: "monitoring", label: "Live Monitoring", icon: Activity, route: "live-monitoring" },
-    { id: "heatmap", label: "Heatmap & Crowd Density", icon: Flame, route: "live-heatmap" },
-    { id: "alerts", label: "Alerts & Incident Center", icon: Bell, route: "alerts" },
-    { id: "ai-safety", label: "AI Safety Recommendations", icon: Zap, route: "ai-safety" },
-    { id: "dispatch", label: "Dispatch Center", icon: Radio, route: "volunteer-dispatch" },
-    { id: "gate-control", label: "Gate Control", icon: DoorOpen, route: "gate-control" },
-    { id: "twin-live", label: "Digital Twin (Live Mode)", icon: Boxes, route: "digital-twin-live" },
+    {
+      id: "monitoring",
+      label: "Live Monitoring",
+      icon: Activity,
+      route: "live-monitoring",
+    },
+    {
+      id: "heatmap",
+      label: "Heatmap & Crowd Density",
+      icon: Flame,
+      route: "live-heatmap",
+    },
+    {
+      id: "alerts",
+      label: "Alerts & Incident Center",
+      icon: Bell,
+      route: "alerts",
+    },
+    {
+      id: "ai-safety",
+      label: "AI Safety Recommendations",
+      icon: Zap,
+      route: "ai-safety",
+    },
+    {
+      id: "dispatch",
+      label: "Dispatch Center",
+      icon: Radio,
+      route: "volunteer-dispatch",
+    },
+    {
+      id: "gate-control",
+      label: "Gate Control",
+      icon: DoorOpen,
+      route: "gate-control",
+    },
+    {
+      id: "twin-live",
+      label: "Digital Twin (Live Mode)",
+      icon: Boxes,
+      route: "digital-twin-live",
+    },
   ];
 
   const eventSetupItems = [
-    { id: "overview", label: "Event Overview", icon: LayoutDashboard, route: "dashboard" },
-    { id: "details", label: "Event Details", icon: FileText, route: "event-details" },
-    { id: "venue", label: "Venue Mapping", icon: MapPin, route: "venue-mapping" },
+    {
+      id: "overview",
+      label: "Event Overview",
+      icon: LayoutDashboard,
+      route: "dashboard",
+    },
+    {
+      id: "details",
+      label: "Event Details",
+      icon: FileText,
+      route: "event-details",
+    },
+    {
+      id: "venue",
+      label: "Venue Mapping",
+      icon: MapPin,
+      route: "venue-mapping",
+    },
     { id: "teams", label: "Teams Setup", icon: Users, route: "teams-setup" },
-    { id: "volunteers", label: "Volunteer Management", icon: UserPlus, route: "volunteer-management" },
-    { id: "schedule", label: "Schedule (AI-Powered)", icon: CalendarClock, route: "schedule" },
-    { id: "analytics", label: "Analytics Setup", icon: BarChart3, route: "analytics-setup" },
-    { id: "twin-sim", label: "Digital Twin (Simulation Mode)", icon: Boxes, route: "digital-twin" },
+    {
+      id: "volunteers",
+      label: "Volunteer Management",
+      icon: UserPlus,
+      route: "volunteer-management",
+    },
+    {
+      id: "schedule",
+      label: "Schedule (AI-Powered)",
+      icon: CalendarClock,
+      route: "schedule",
+    },
+    {
+      id: "analytics",
+      label: "Analytics Setup",
+      icon: BarChart3,
+      route: "analytics-setup",
+    },
+    {
+      id: "twin-sim",
+      label: "Digital Twin (Simulation Mode)",
+      icon: Boxes,
+      route: "digital-twin",
+    },
   ];
 
   const managementItems = [
-    { id: "crud", label: "CRUD Manager", icon: FolderKanban, route: "event-crud" },
+    {
+      id: "crud",
+      label: "CRUD Manager",
+      icon: FolderKanban,
+      route: "event-crud",
+    },
+    {
+      id: "crud-panel",
+      label: "Organizer CRUD Panel",
+      icon: Target,
+      route: "crud-panel",
+    },
     { id: "data", label: "Data Hub", icon: Database, route: "master-data" },
     { id: "reports", label: "Reports", icon: FileBarChart, route: "reports" },
     { id: "settings", label: "Settings", icon: Settings, route: "settings" },
   ];
 
-  const SidebarItem = ({ item }: { item: (typeof eventSetupItems)[number] }) => {
+  const SidebarItem = ({
+    item,
+  }: {
+    item: (typeof eventSetupItems)[number];
+  }) => {
     const isActive = currentView === item.route;
     const Icon = item.icon;
 

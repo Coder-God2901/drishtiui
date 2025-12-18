@@ -1,1176 +1,814 @@
-import { useState } from 'react';
+import { useState, useEffect } from "react";
 import {
   Users,
+  Plus,
+  Edit,
+  Trash2,
   Search,
+  Filter,
+  Radio,
+  Clock,
   CheckCircle,
   XCircle,
-  Clock,
   AlertCircle,
-  FileText,
-  Award,
-  Download,
-  Eye,
-  TrendingUp,
-  BarChart3,
-  ArrowLeft,
-  Filter,
-  UserPlus,
   Phone,
-  Mail,
-  Calendar,
-  Shield,
+  MapPin,
   Activity,
-  Plus,
-  Edit2,
-  Trash2,
-  Settings,
-  Save,
-  X
-} from 'lucide-react';
+  Star,
+  MoreVertical,
+  UserPlus,
+  RefreshCw,
+  Download,
+  MessageSquare,
+  Award,
+  TrendingUp,
+} from "lucide-react";
+import { mockBackend, Volunteer } from "../services/mockBackend";
 
 interface VolunteerManagementProps {
-  onClose: () => void;
+  onBack?: () => void;
 }
 
-interface VolunteerRole {
-  id: string;
-  name: string;
-  description: string;
-  requiredSkills: string[];
-  capacity: number;
-  filled: number;
-  status: 'active' | 'closed' | 'paused';
-  shiftTimes: string;
-  specialRequirements: string;
-  createdAt: string;
-  updatedAt: string;
-}
+export function VolunteerManagement({ onBack }: VolunteerManagementProps) {
+  const [volunteers, setVolunteers] = useState<Volunteer[]>([]);
+  const [searchQuery, setSearchQuery] = useState("");
+  const [filterStatus, setFilterStatus] = useState<
+    "all" | "active" | "break" | "offline"
+  >("all");
+  const [filterZone, setFilterZone] = useState<string>("all");
+  const [sortBy, setSortBy] = useState<"name" | "tasks" | "rating">("name");
+  const [isLiveConnected, setIsLiveConnected] = useState(false);
+  const [lastUpdate, setLastUpdate] = useState<Date>(new Date());
 
-interface VolunteerStats {
-  totalApplications: number;
-  pending: number;
-  underReview: number;
-  approved: number;
-  rejected: number;
-  waitlisted: number;
-  fulfillmentRate: number;
-  byRole: Record<string, number>;
-}
+  // Modal states
+  const [showAddModal, setShowAddModal] = useState(false);
+  const [showEditModal, setShowEditModal] = useState(false);
+  const [showDeleteModal, setShowDeleteModal] = useState(false);
+  const [showDetailsModal, setShowDetailsModal] = useState(false);
+  const [selectedVolunteer, setSelectedVolunteer] = useState<Volunteer | null>(
+    null
+  );
 
-interface VolunteerApplication {
-  id: string;
-  attendeeName: string;
-  attendeeEmail: string;
-  attendeePhone: string;
-  appliedRole: string;
-  customRoleName?: string;
-  status: 'pending' | 'under-review' | 'approved' | 'rejected' | 'waitlisted';
-  appliedAt: string;
-  personalStatement: string;
-  skills: Array<{ id: string; name: string; level: string; yearsOfExperience?: number }>;
-  documents: Array<{ id: string; name: string; type: string; size: number; verified: boolean }>;
-  recognitions: Array<{ id: string; title: string; organization: string; date: string; description?: string }>;
-  previousVolunteerExperience?: string;
-  emergencyContact: {
-    name: string;
-    relationship: string;
-    phone: string;
-    email: string;
-  };
-}
-
-export function VolunteerManagement({ onClose }: VolunteerManagementProps) {
-  const [view, setView] = useState<'overview' | 'applications' | 'roles'>('overview');
-  const [selectedApplication, setSelectedApplication] = useState<VolunteerApplication | null>(null);
-  const [filterStatus, setFilterStatus] = useState<string>('all');
-  const [searchQuery, setSearchQuery] = useState('');
-  const [showRoleModal, setShowRoleModal] = useState(false);
-  const [editingRole, setEditingRole] = useState<VolunteerRole | null>(null);
-
-  // Mock volunteer roles data with state management
-  const [volunteerRoles, setVolunteerRoles] = useState<VolunteerRole[]>([
-    {
-      id: '1',
-      name: 'Security',
-      description: 'Ensure safety and security of attendees throughout the event venue',
-      requiredSkills: ['Crowd Management', 'First Aid', 'Communication'],
-      capacity: 40,
-      filled: 32,
-      status: 'active',
-      shiftTimes: '8:00 AM - 4:00 PM, 4:00 PM - 12:00 AM',
-      specialRequirements: 'Background check required, Physical fitness',
-      createdAt: '2024-11-01T10:00:00',
-      updatedAt: '2024-12-10T14:30:00'
-    },
-    {
-      id: '2',
-      name: 'Medical',
-      description: 'Provide first aid and medical assistance to attendees',
-      requiredSkills: ['Emergency Medicine', 'CPR', 'First Aid'],
-      capacity: 30,
-      filled: 24,
-      status: 'active',
-      shiftTimes: '24/7 Rotating Shifts',
-      specialRequirements: 'Valid medical certification, CPR certified',
-      createdAt: '2024-11-01T10:00:00',
-      updatedAt: '2024-12-08T09:15:00'
-    },
-    {
-      id: '3',
-      name: 'Coordination',
-      description: 'Coordinate between different teams and manage event logistics',
-      requiredSkills: ['Team Leadership', 'Event Planning', 'Problem Solving'],
-      capacity: 35,
-      filled: 28,
-      status: 'active',
-      shiftTimes: '7:00 AM - 7:00 PM',
-      specialRequirements: 'Leadership experience, Excellent communication skills',
-      createdAt: '2024-11-01T10:00:00',
-      updatedAt: '2024-12-09T11:20:00'
-    },
-    {
-      id: '4',
-      name: 'Technical',
-      description: 'Handle audio-visual equipment and technical support',
-      requiredSkills: ['Audio Engineering', 'Lighting Design', 'Troubleshooting'],
-      capacity: 20,
-      filled: 18,
-      status: 'active',
-      shiftTimes: '6:00 AM - 2:00 AM (Setup to Teardown)',
-      specialRequirements: 'Technical certification preferred',
-      createdAt: '2024-11-01T10:00:00',
-      updatedAt: '2024-12-07T16:45:00'
-    },
-    {
-      id: '5',
-      name: 'Registration',
-      description: 'Manage attendee check-in and registration processes',
-      requiredSkills: ['Customer Service', 'Data Entry', 'Communication'],
-      capacity: 25,
-      filled: 22,
-      status: 'active',
-      shiftTimes: '7:00 AM - 11:00 PM',
-      specialRequirements: 'Customer service experience',
-      createdAt: '2024-11-01T10:00:00',
-      updatedAt: '2024-12-11T08:00:00'
-    },
-    {
-      id: '6',
-      name: 'Food Service',
-      description: 'Assist with food distribution and vendor coordination',
-      requiredSkills: ['Food Handling', 'Customer Service'],
-      capacity: 18,
-      filled: 16,
-      status: 'active',
-      shiftTimes: '10:00 AM - 10:00 PM',
-      specialRequirements: 'Food handler certification preferred',
-      createdAt: '2024-11-01T10:00:00',
-      updatedAt: '2024-12-06T13:30:00'
-    },
-    {
-      id: '7',
-      name: 'Photography',
-      description: 'Capture event moments and create visual content',
-      requiredSkills: ['Photography', 'Video Editing', 'Social Media'],
-      capacity: 12,
-      filled: 10,
-      status: 'active',
-      shiftTimes: 'Flexible (Event Duration)',
-      specialRequirements: 'Portfolio required, Own equipment preferred',
-      createdAt: '2024-11-01T10:00:00',
-      updatedAt: '2024-12-05T10:00:00'
-    },
-    {
-      id: '8',
-      name: 'Translation',
-      description: 'Provide language translation and interpretation services',
-      requiredSkills: ['Multilingual', 'Communication', 'Cultural Awareness'],
-      capacity: 8,
-      filled: 6,
-      status: 'active',
-      shiftTimes: '8:00 AM - 8:00 PM',
-      specialRequirements: 'Fluency in at least 2 languages',
-      createdAt: '2024-11-01T10:00:00',
-      updatedAt: '2024-12-04T15:20:00'
-    }
-  ]);
-
-  // Form state for creating/editing roles
-  const [roleForm, setRoleForm] = useState<Partial<VolunteerRole>>({
-    name: '',
-    description: '',
-    requiredSkills: [],
-    capacity: 10,
-    status: 'active',
-    shiftTimes: '',
-    specialRequirements: ''
+  // Form states
+  const [formData, setFormData] = useState({
+    name: "",
+    role: "",
+    zone: "",
+    contactNumber: "",
+    skills: [] as string[],
   });
+  const [skillInput, setSkillInput] = useState("");
 
-  // Mock data
-  const stats: VolunteerStats = {
-    totalApplications: 156,
-    pending: 42,
-    underReview: 18,
-    approved: 78,
-    rejected: 12,
-    waitlisted: 6,
-    fulfillmentRate: 87,
-    byRole: volunteerRoles.reduce((acc, role) => {
-      acc[role.name] = role.filled;
-      return acc;
-    }, {} as Record<string, number>)
-  };
+  useEffect(() => {
+    console.log("👥 VolunteerManagement: Loading volunteers");
+    setIsLiveConnected(true);
+    loadVolunteers();
 
-  const applications: VolunteerApplication[] = [
-    {
-      id: '1',
-      attendeeName: 'Sarah Johnson',
-      attendeeEmail: 'sarah.j@email.com',
-      attendeePhone: '+1-555-0123',
-      appliedRole: 'Security',
-      status: 'pending',
-      appliedAt: '2024-12-05T10:30:00',
-      personalStatement: 'I have 5 years of experience in event security and crowd management. I am passionate about ensuring safe experiences for attendees.',
-      skills: [
-        { id: 's1', name: 'Crowd Management', level: 'expert', yearsOfExperience: 5 },
-        { id: 's2', name: 'First Aid', level: 'advanced', yearsOfExperience: 3 }
-      ],
-      documents: [
-        { id: 'd1', name: 'Security Certificate.pdf', type: 'certificate', size: 245000, verified: true },
-        { id: 'd2', name: 'Resume.pdf', type: 'resume', size: 189000, verified: false }
-      ],
-      recognitions: [
-        { id: 'r1', title: 'Best Security Volunteer 2023', organization: 'City Events', date: '2023-12-15', description: 'Recognized for exceptional service' }
-      ],
-      previousVolunteerExperience: 'Worked at Summer Music Festival 2022-2023, City Marathon 2023',
-      emergencyContact: {
-        name: 'John Johnson',
-        relationship: 'Spouse',
-        phone: '+1-555-0124',
-        email: 'john.j@email.com'
-      }
-    },
-    {
-      id: '2',
-      attendeeName: 'Michael Chen',
-      attendeeEmail: 'michael.c@email.com',
-      attendeePhone: '+1-555-0125',
-      appliedRole: 'Medical',
-      status: 'approved',
-      appliedAt: '2024-12-04T14:20:00',
-      personalStatement: 'Certified paramedic with experience in large-scale events. Ready to provide immediate medical assistance.',
-      skills: [
-        { id: 's3', name: 'Emergency Medicine', level: 'expert', yearsOfExperience: 8 },
-        { id: 's4', name: 'CPR', level: 'expert', yearsOfExperience: 10 }
-      ],
-      documents: [
-        { id: 'd3', name: 'Medical License.pdf', type: 'certificate', size: 312000, verified: true },
-        { id: 'd4', name: 'CPR Certificate.pdf', type: 'certificate', size: 198000, verified: true }
-      ],
-      recognitions: [],
-      emergencyContact: {
-        name: 'Lisa Chen',
-        relationship: 'Sister',
-        phone: '+1-555-0126',
-        email: 'lisa.c@email.com'
-      }
-    },
-    {
-      id: '3',
-      attendeeName: 'Emma Rodriguez',
-      attendeeEmail: 'emma.r@email.com',
-      attendeePhone: '+1-555-0127',
-      appliedRole: 'Coordination',
-      status: 'pending',
-      appliedAt: '2024-12-06T09:15:00',
-      personalStatement: 'Event management professional with strong organizational skills and team leadership experience.',
-      skills: [
-        { id: 's5', name: 'Team Leadership', level: 'advanced', yearsOfExperience: 4 },
-        { id: 's6', name: 'Event Planning', level: 'advanced', yearsOfExperience: 6 }
-      ],
-      documents: [
-        { id: 'd5', name: 'Resume.pdf', type: 'resume', size: 256000, verified: false }
-      ],
-      recognitions: [
-        { id: 'r2', title: 'Outstanding Coordinator Award', organization: 'Tech Conference 2023', date: '2023-10-20' }
-      ],
-      previousVolunteerExperience: 'Coordinated multiple tech conferences and community events',
-      emergencyContact: {
-        name: 'Carlos Rodriguez',
-        relationship: 'Father',
-        phone: '+1-555-0128',
-        email: 'carlos.r@email.com'
-      }
-    },
-    {
-      id: '4',
-      attendeeName: 'David Park',
-      attendeeEmail: 'david.p@email.com',
-      attendeePhone: '+1-555-0129',
-      appliedRole: 'Technical',
-      status: 'under-review',
-      appliedAt: '2024-12-03T16:45:00',
-      personalStatement: 'Audio-visual technician with expertise in live event production and troubleshooting.',
-      skills: [
-        { id: 's7', name: 'Audio Engineering', level: 'expert', yearsOfExperience: 7 },
-        { id: 's8', name: 'Lighting Design', level: 'advanced', yearsOfExperience: 5 }
-      ],
-      documents: [
-        { id: 'd6', name: 'AV Certificate.pdf', type: 'certificate', size: 278000, verified: true }
-      ],
-      recognitions: [],
-      emergencyContact: {
-        name: 'Jennifer Park',
-        relationship: 'Spouse',
-        phone: '+1-555-0130',
-        email: 'jennifer.p@email.com'
-      }
-    },
-    {
-      id: '5',
-      attendeeName: 'Aisha Patel',
-      attendeeEmail: 'aisha.p@email.com',
-      attendeePhone: '+1-555-0131',
-      appliedRole: 'Registration',
-      status: 'approved',
-      appliedAt: '2024-12-02T11:30:00',
-      personalStatement: 'Customer service professional with excellent communication skills and attention to detail.',
-      skills: [
-        { id: 's9', name: 'Customer Service', level: 'advanced', yearsOfExperience: 4 },
-        { id: 's10', name: 'Data Entry', level: 'expert', yearsOfExperience: 5 }
-      ],
-      documents: [
-        { id: 'd7', name: 'Resume.pdf', type: 'resume', size: 223000, verified: false }
-      ],
-      recognitions: [],
-      previousVolunteerExperience: 'Registration desk at multiple community events and conferences',
-      emergencyContact: {
-        name: 'Raj Patel',
-        relationship: 'Brother',
-        phone: '+1-555-0132',
-        email: 'raj.p@email.com'
-      }
-    }
-  ];
-
-  const statusColors = {
-    pending: 'bg-yellow-100 text-yellow-800 border-yellow-300',
-    'under-review': 'bg-blue-100 text-blue-800 border-blue-300',
-    approved: 'bg-green-100 text-green-800 border-green-300',
-    rejected: 'bg-red-100 text-red-800 border-red-300',
-    waitlisted: 'bg-purple-100 text-purple-800 border-purple-300'
-  };
-
-  const roleStatusColors = {
-    active: 'bg-green-100 text-green-800 border-green-300',
-    closed: 'bg-red-100 text-red-800 border-red-300',
-    paused: 'bg-amber-100 text-amber-800 border-amber-300'
-  };
-
-  const statusIcons = {
-    pending: Clock,
-    'under-review': AlertCircle,
-    approved: CheckCircle,
-    rejected: XCircle,
-    waitlisted: Clock
-  };
-
-  const filteredApplications = applications.filter(app => {
-    const matchesStatus = filterStatus === 'all' || app.status === filterStatus;
-    const matchesSearch = app.attendeeName.toLowerCase().includes(searchQuery.toLowerCase()) ||
-                         app.appliedRole.toLowerCase().includes(searchQuery.toLowerCase());
-    return matchesStatus && matchesSearch;
-  });
-
-  const handleUpdateStatus = (applicationId: string, status: string) => {
-    alert(`Application ${status} successfully!`);
-    setSelectedApplication(null);
-  };
-
-  // Role CRUD operations
-  const handleCreateRole = () => {
-    setEditingRole(null);
-    setRoleForm({
-      name: '',
-      description: '',
-      requiredSkills: [],
-      capacity: 10,
-      status: 'active',
-      shiftTimes: '',
-      specialRequirements: ''
+    // Subscribe to volunteer updates
+    const unsubscribe = mockBackend.subscribeToVolunteers((volunteer) => {
+      console.log("👥 Volunteer update received:", volunteer);
+      loadVolunteers();
+      setLastUpdate(new Date());
     });
-    setShowRoleModal(true);
+
+    return () => {
+      unsubscribe();
+      setIsLiveConnected(false);
+    };
+  }, []);
+
+  const loadVolunteers = () => {
+    const allVolunteers = mockBackend.getAllVolunteers();
+    setVolunteers(allVolunteers);
   };
 
-  const handleEditRole = (role: VolunteerRole) => {
-    setEditingRole(role);
-    setRoleForm({ ...role });
-    setShowRoleModal(true);
+  const zones = Array.from(new Set(volunteers.map((v) => v.zone)));
+  const roles = Array.from(new Set(volunteers.map((v) => v.role)));
+
+  const filteredVolunteers = volunteers
+    .filter((volunteer) => {
+      const matchesSearch =
+        volunteer.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
+        volunteer.role.toLowerCase().includes(searchQuery.toLowerCase()) ||
+        volunteer.zone.toLowerCase().includes(searchQuery.toLowerCase());
+
+      const matchesStatus =
+        filterStatus === "all" || volunteer.status === filterStatus;
+      const matchesZone = filterZone === "all" || volunteer.zone === filterZone;
+
+      return matchesSearch && matchesStatus && matchesZone;
+    })
+    .sort((a, b) => {
+      switch (sortBy) {
+        case "name":
+          return a.name.localeCompare(b.name);
+        case "tasks":
+          return b.completedTasks - a.completedTasks;
+        case "rating":
+          return b.rating - a.rating;
+        default:
+          return 0;
+      }
+    });
+
+  const stats = {
+    total: volunteers.length,
+    active: volunteers.filter((v) => v.status === "active").length,
+    onBreak: volunteers.filter((v) => v.status === "break").length,
+    offline: volunteers.filter((v) => v.status === "offline").length,
+    avgRating:
+      volunteers.reduce((sum, v) => sum + v.rating, 0) / volunteers.length || 0,
+    totalTasks: volunteers.reduce((sum, v) => sum + v.completedTasks, 0),
   };
 
-  const handleSaveRole = () => {
-    if (!roleForm.name || !roleForm.description) {
-      alert('Please fill in all required fields');
+  const handleAddVolunteer = () => {
+    if (
+      !formData.name ||
+      !formData.role ||
+      !formData.zone ||
+      !formData.contactNumber
+    ) {
+      alert("Please fill in all required fields");
       return;
     }
 
-    if (editingRole) {
-      setVolunteerRoles(volunteerRoles.map(role => 
-        role.id === editingRole.id 
-          ? { 
-              ...role, 
-              ...roleForm,
-              updatedAt: new Date().toISOString(),
-              requiredSkills: roleForm.requiredSkills || []
-            } as VolunteerRole
-          : role
-      ));
-      alert('Role updated successfully!');
-    } else {
-      const newRole: VolunteerRole = {
-        id: `role-${Date.now()}`,
-        name: roleForm.name!,
-        description: roleForm.description!,
-        requiredSkills: roleForm.requiredSkills || [],
-        capacity: roleForm.capacity || 10,
-        filled: 0,
-        status: roleForm.status as 'active' | 'closed' | 'paused' || 'active',
-        shiftTimes: roleForm.shiftTimes || '',
-        specialRequirements: roleForm.specialRequirements || '',
-        createdAt: new Date().toISOString(),
-        updatedAt: new Date().toISOString()
-      };
-      setVolunteerRoles([...volunteerRoles, newRole]);
-      alert('Role created successfully!');
-    }
-
-    setShowRoleModal(false);
-    setEditingRole(null);
-    setRoleForm({
-      name: '',
-      description: '',
-      requiredSkills: [],
-      capacity: 10,
-      status: 'active',
-      shiftTimes: '',
-      specialRequirements: ''
+    const newVolunteer = mockBackend.createVolunteer({
+      name: formData.name,
+      role: formData.role,
+      zone: formData.zone,
+      status: "offline",
+      assignedTasks: 0,
+      completedTasks: 0,
+      lastLocation: formData.zone,
+      contactNumber: formData.contactNumber,
+      joinedAt: Date.now(),
+      skills: formData.skills,
+      rating: 0,
     });
-  };
 
-  const handleDeleteRole = (roleId: string) => {
-    if (window.confirm('Are you sure you want to delete this role? This action cannot be undone.')) {
-      setVolunteerRoles(volunteerRoles.filter(role => role.id !== roleId));
-      alert('Role deleted successfully!');
+    if (newVolunteer) {
+      loadVolunteers();
+      setShowAddModal(false);
+      resetForm();
     }
   };
 
-  const handleToggleRoleStatus = (roleId: string, currentStatus: string) => {
-    const newStatus = currentStatus === 'active' ? 'paused' : 'active';
-    setVolunteerRoles(volunteerRoles.map(role => 
-      role.id === roleId 
-        ? { ...role, status: newStatus as 'active' | 'closed' | 'paused', updatedAt: new Date().toISOString() }
-        : role
-    ));
-    alert(`Role ${newStatus === 'active' ? 'activated' : 'paused'} successfully!`);
+  const handleUpdateVolunteer = () => {
+    if (!selectedVolunteer) return;
+
+    const updated = mockBackend.updateVolunteer(selectedVolunteer.id, {
+      name: formData.name,
+      role: formData.role,
+      zone: formData.zone,
+      contactNumber: formData.contactNumber,
+      skills: formData.skills,
+    });
+
+    if (updated) {
+      loadVolunteers();
+      setShowEditModal(false);
+      resetForm();
+      setSelectedVolunteer(null);
+    }
   };
 
-  const handleAddSkill = (skill: string) => {
-    if (skill && !roleForm.requiredSkills?.includes(skill)) {
-      setRoleForm({
-        ...roleForm,
-        requiredSkills: [...(roleForm.requiredSkills || []), skill]
+  const handleDeleteVolunteer = () => {
+    if (!selectedVolunteer) return;
+
+    const deleted = mockBackend.deleteVolunteer(selectedVolunteer.id);
+    if (deleted) {
+      loadVolunteers();
+      setShowDeleteModal(false);
+      setSelectedVolunteer(null);
+    }
+  };
+
+  const handleAssignTask = (volunteerId: string) => {
+    const task = prompt("Enter task description:");
+    if (task) {
+      mockBackend.assignVolunteerTask(volunteerId, task);
+      loadVolunteers();
+    }
+  };
+
+  const handleChangeStatus = (
+    volunteerId: string,
+    newStatus: Volunteer["status"]
+  ) => {
+    mockBackend.updateVolunteer(volunteerId, { status: newStatus });
+    loadVolunteers();
+  };
+
+  const resetForm = () => {
+    setFormData({
+      name: "",
+      role: "",
+      zone: "",
+      contactNumber: "",
+      skills: [],
+    });
+    setSkillInput("");
+  };
+
+  const openEditModal = (volunteer: Volunteer) => {
+    setSelectedVolunteer(volunteer);
+    setFormData({
+      name: volunteer.name,
+      role: volunteer.role,
+      zone: volunteer.zone,
+      contactNumber: volunteer.contactNumber,
+      skills: volunteer.skills,
+    });
+    setShowEditModal(true);
+  };
+
+  const addSkill = () => {
+    if (skillInput.trim() && !formData.skills.includes(skillInput.trim())) {
+      setFormData({
+        ...formData,
+        skills: [...formData.skills, skillInput.trim()],
       });
+      setSkillInput("");
     }
   };
 
-  const handleRemoveSkill = (skill: string) => {
-    setRoleForm({
-      ...roleForm,
-      requiredSkills: (roleForm.requiredSkills || []).filter(s => s !== skill)
+  const removeSkill = (skill: string) => {
+    setFormData({
+      ...formData,
+      skills: formData.skills.filter((s) => s !== skill),
     });
   };
 
-  // Roles View
-  if (view === 'roles') {
-    return (
-      <div className="w-full h-full flex flex-col">
-        {/* Header */}
-        <div className="bg-gradient-to-r from-purple-600 to-blue-600 text-white p-6 flex items-center justify-between">
-            <div className="flex items-center gap-4">
-              <button
-                onClick={() => setView('overview')}
-                className="p-2 hover:bg-white/20 rounded-lg transition-all duration-200"
-              >
-                <ArrowLeft className="w-5 h-5" />
-              </button>
-              <div>
-                <h1 className="text-2xl mb-1">Volunteer Roles Management</h1>
-                <p className="text-purple-100 text-sm">{volunteerRoles.length} roles configured</p>
-              </div>
-            </div>
-            <button
-              onClick={handleCreateRole}
-              className="px-4 py-2.5 bg-white text-purple-600 rounded-lg hover:bg-purple-50 transition-all duration-200 flex items-center gap-2"
-            >
-              <Plus className="w-5 h-5" />
-              Create New Role
-            </button>
-        </div>
+  const getStatusColor = (status: Volunteer["status"]) => {
+    switch (status) {
+      case "active":
+        return "bg-green-100 text-green-700";
+      case "break":
+        return "bg-yellow-100 text-yellow-700";
+      case "offline":
+        return "bg-slate-100 text-slate-700";
+      default:
+        return "bg-slate-100 text-slate-700";
+    }
+  };
 
-        {/* Content */}
-        <div className="flex-1 overflow-y-auto p-6 bg-gradient-to-br from-purple-50 via-blue-50 to-pink-50">
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-              {volunteerRoles.map(role => (
-                <div key={role.id} className="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden hover:shadow-lg transition-all">
-                  {/* Role Header */}
-                  <div className="bg-gradient-to-r from-blue-50 to-indigo-50 p-6 border-b border-slate-200">
-                    <div className="flex items-start justify-between mb-3">
-                      <h3 className="text-xl text-slate-900">{role.name}</h3>
-                      <span className={`px-3 py-1 rounded-lg text-xs border ${roleStatusColors[role.status]}`}>
-                        {role.status}
-                      </span>
-                    </div>
-                    <p className="text-slate-600 text-sm">{role.description}</p>
-                  </div>
+  const getStatusIcon = (status: Volunteer["status"]) => {
+    switch (status) {
+      case "active":
+        return <CheckCircle className="w-4 h-4" />;
+      case "break":
+        return <Clock className="w-4 h-4" />;
+      case "offline":
+        return <XCircle className="w-4 h-4" />;
+      default:
+        return <AlertCircle className="w-4 h-4" />;
+    }
+  };
 
-                  {/* Role Stats */}
-                  <div className="p-6 space-y-4">
-                    {/* Capacity Progress */}
-                    <div>
-                      <div className="flex justify-between items-center mb-2">
-                        <span className="text-xs text-slate-600">Capacity</span>
-                        <span className="text-xs text-slate-900">{role.filled} / {role.capacity}</span>
-                      </div>
-                      <div className="w-full bg-slate-200 rounded-full h-2">
-                        <div 
-                          className={`h-2 rounded-full transition-all ${
-                            (role.filled / role.capacity) >= 0.9 ? 'bg-green-600' :
-                            (role.filled / role.capacity) >= 0.7 ? 'bg-blue-600' :
-                            'bg-amber-600'
-                          }`}
-                          style={{ width: `${Math.min((role.filled / role.capacity) * 100, 100)}%` }}
-                        />
-                      </div>
-                    </div>
-
-                    {/* Required Skills */}
-                    <div>
-                      <p className="text-xs text-slate-600 mb-2">Required Skills</p>
-                      <div className="flex flex-wrap gap-1.5">
-                        {role.requiredSkills.slice(0, 3).map((skill, idx) => (
-                          <span key={idx} className="px-2 py-1 bg-blue-100 text-blue-700 rounded text-xs">
-                            {skill}
-                          </span>
-                        ))}
-                        {role.requiredSkills.length > 3 && (
-                          <span className="px-2 py-1 bg-slate-100 text-slate-600 rounded text-xs">
-                            +{role.requiredSkills.length - 3} more
-                          </span>
-                        )}
-                      </div>
-                    </div>
-
-                    {/* Shift Times */}
-                    <div>
-                      <p className="text-xs text-slate-600 mb-1">Shift Times</p>
-                      <p className="text-sm text-slate-900">{role.shiftTimes}</p>
-                    </div>
-
-                    {/* Actions */}
-                    <div className="flex gap-2 pt-2">
-                      <button
-                        onClick={() => handleEditRole(role)}
-                        className="flex-1 px-3 py-2 bg-blue-50 text-blue-700 rounded-lg border border-blue-200 hover:bg-blue-100 transition-all flex items-center gap-2 justify-center text-sm"
-                      >
-                        <Edit2 className="w-4 h-4" />
-                        Edit
-                      </button>
-                      <button
-                        onClick={() => handleToggleRoleStatus(role.id, role.status)}
-                        className={`flex-1 px-3 py-2 rounded-lg border transition-all flex items-center gap-2 justify-center text-sm ${
-                          role.status === 'active' 
-                            ? 'bg-amber-50 text-amber-700 border-amber-200 hover:bg-amber-100'
-                            : 'bg-green-50 text-green-700 border-green-200 hover:bg-green-100'
-                        }`}
-                      >
-                        <Settings className="w-4 h-4" />
-                        {role.status === 'active' ? 'Pause' : 'Activate'}
-                      </button>
-                      <button
-                        onClick={() => handleDeleteRole(role.id)}
-                        className="px-3 py-2 bg-red-50 text-red-700 rounded-lg border border-red-200 hover:bg-red-100 transition-all"
-                      >
-                        <Trash2 className="w-4 h-4" />
-                      </button>
-                    </div>
-                  </div>
-                </div>
-              ))}
-            </div>
-          </div>
-
-          {/* Role Creation/Edit Modal */}
-          {showRoleModal && (
-            <div className="fixed inset-0 bg-black/50 backdrop-blur-sm z-50 flex items-center justify-center p-6">
-              <div className="bg-white rounded-2xl shadow-2xl max-w-2xl w-full max-h-[90vh] overflow-y-auto">
-                <div className="bg-gradient-to-r from-blue-600 to-indigo-600 text-white p-6 rounded-t-2xl sticky top-0 z-10">
-                  <div className="flex items-center justify-between">
-                    <h2 className="text-2xl">{editingRole ? 'Edit Volunteer Role' : 'Create New Volunteer Role'}</h2>
-                    <button
-                      onClick={() => setShowRoleModal(false)}
-                      className="p-2 hover:bg-white/20 rounded-lg transition-all"
-                    >
-                      <X className="w-6 h-6" />
-                    </button>
-                  </div>
-                </div>
-
-                <div className="p-6 space-y-4">
-                  {/* Role Name */}
-                  <div>
-                    <label className="text-slate-700 mb-2 block">Role Name *</label>
-                    <input
-                      type="text"
-                      value={roleForm.name}
-                      onChange={(e) => setRoleForm({ ...roleForm, name: e.target.value })}
-                      placeholder="e.g., Event Coordinator"
-                      className="w-full px-4 py-3 border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500"
-                    />
-                  </div>
-
-                  {/* Description */}
-                  <div>
-                    <label className="text-slate-700 mb-2 block">Description *</label>
-                    <textarea
-                      value={roleForm.description}
-                      onChange={(e) => setRoleForm({ ...roleForm, description: e.target.value })}
-                      placeholder="Describe the responsibilities and duties of this role"
-                      rows={3}
-                      className="w-full px-4 py-3 border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500"
-                    />
-                  </div>
-
-                  {/* Capacity */}
-                  <div>
-                    <label className="text-slate-700 mb-2 block">Capacity (Number of Volunteers Needed)</label>
-                    <input
-                      type="number"
-                      value={roleForm.capacity}
-                      onChange={(e) => setRoleForm({ ...roleForm, capacity: parseInt(e.target.value) || 10 })}
-                      min="1"
-                      className="w-full px-4 py-3 border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500"
-                    />
-                  </div>
-
-                  {/* Required Skills */}
-                  <div>
-                    <label className="text-slate-700 mb-2 block">Required Skills</label>
-                    <div className="flex gap-2 mb-2">
-                      <input
-                        type="text"
-                        id="skillInput"
-                        placeholder="Add a skill and press Enter"
-                        onKeyPress={(e) => {
-                          if (e.key === 'Enter') {
-                            const input = e.currentTarget;
-                            handleAddSkill(input.value);
-                            input.value = '';
-                          }
-                        }}
-                        className="flex-1 px-4 py-3 border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500"
-                      />
-                      <button
-                        onClick={() => {
-                          const input = document.getElementById('skillInput') as HTMLInputElement;
-                          if (input) {
-                            handleAddSkill(input.value);
-                            input.value = '';
-                          }
-                        }}
-                        className="px-4 py-3 bg-blue-600 text-white rounded-xl hover:bg-blue-700 transition-all"
-                      >
-                        <Plus className="w-5 h-5" />
-                      </button>
-                    </div>
-                    <div className="flex flex-wrap gap-2">
-                      {roleForm.requiredSkills?.map((skill, idx) => (
-                        <span key={idx} className="px-3 py-1.5 bg-blue-100 text-blue-700 rounded-lg border border-blue-200 flex items-center gap-2">
-                          {skill}
-                          <button
-                            onClick={() => handleRemoveSkill(skill)}
-                            className="hover:bg-blue-200 rounded-full p-0.5"
-                          >
-                            <X className="w-3 h-3" />
-                          </button>
-                        </span>
-                      ))}
-                    </div>
-                  </div>
-
-                  {/* Shift Times */}
-                  <div>
-                    <label className="text-slate-700 mb-2 block">Shift Times</label>
-                    <input
-                      type="text"
-                      value={roleForm.shiftTimes}
-                      onChange={(e) => setRoleForm({ ...roleForm, shiftTimes: e.target.value })}
-                      placeholder="e.g., 8:00 AM - 4:00 PM, 4:00 PM - 12:00 AM"
-                      className="w-full px-4 py-3 border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500"
-                    />
-                  </div>
-
-                  {/* Special Requirements */}
-                  <div>
-                    <label className="text-slate-700 mb-2 block">Special Requirements</label>
-                    <textarea
-                      value={roleForm.specialRequirements}
-                      onChange={(e) => setRoleForm({ ...roleForm, specialRequirements: e.target.value })}
-                      placeholder="List any special requirements, certifications, or qualifications needed"
-                      rows={2}
-                      className="w-full px-4 py-3 border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500"
-                    />
-                  </div>
-
-                  {/* Status */}
-                  <div>
-                    <label className="text-slate-700 mb-2 block">Status</label>
-                    <select
-                      value={roleForm.status}
-                      onChange={(e) => setRoleForm({ ...roleForm, status: e.target.value as 'active' | 'closed' | 'paused' })}
-                      className="w-full px-4 py-3 border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500"
-                    >
-                      <option value="active">Active</option>
-                      <option value="paused">Paused</option>
-                      <option value="closed">Closed</option>
-                    </select>
-                  </div>
-
-                  {/* Action Buttons */}
-                  <div className="flex gap-3 pt-4">
-                    <button
-                      onClick={() => setShowRoleModal(false)}
-                      className="flex-1 px-6 py-3 bg-slate-100 text-slate-700 rounded-xl hover:bg-slate-200 transition-all"
-                    >
-                      Cancel
-                    </button>
-                    <button
-                      onClick={handleSaveRole}
-                      className="flex-1 px-6 py-3 bg-gradient-to-r from-blue-600 to-indigo-600 text-white rounded-xl hover:from-blue-700 hover:to-indigo-700 transition-all shadow-lg flex items-center gap-2 justify-center"
-                    >
-                      <Save className="w-5 h-5" />
-                      {editingRole ? 'Update Role' : 'Create Role'}
-                    </button>
-                  </div>
-                </div>
-              </div>
-            </div>
-          )}
-        </div>
-    //   </div>
-    );
-  }
-
-  if (view === 'overview') {
-    return (
-      <div className="w-full h-full flex flex-col">
-        {/* Header */}
-        <div className="bg-gradient-to-r from-purple-600 to-blue-600 text-white p-6 flex items-center justify-between">
-            <div className="flex items-center gap-4">
-              <button
-                onClick={onClose}
-                className="p-2 hover:bg-white/20 rounded-lg transition-all duration-200"
-              >
-                <ArrowLeft className="w-5 h-5" />
-              </button>
-              <div>
-                <h1 className="text-2xl mb-1">Volunteer Management</h1>
-                <p className="text-purple-100 text-sm">Event: Summer Music Festival 2025</p>
-              </div>
-            </div>
-            
-            <div className="flex gap-3">
-              <button
-                onClick={() => setView('roles')}
-                className="px-4 py-2.5 bg-white/10 text-white border border-white/20 rounded-lg hover:bg-white/20 transition-all duration-200 flex items-center gap-2"
-              >
-                <Settings className="w-5 h-5" />
-                Manage Roles
-              </button>
-              <button
-                onClick={() => setView('applications')}
-                className="px-4 py-2.5 bg-white text-purple-600 rounded-lg hover:bg-purple-50 transition-all duration-200 flex items-center gap-2"
-              >
-                <Users className="w-5 h-5" />
-                View All Applications
-              </button>
-            </div>
-          </div>
-
-          {/* Content */}
-          <div className="flex-1 overflow-y-auto p-6 bg-gradient-to-br from-purple-50 via-blue-50 to-pink-50">
-            <div className="space-y-6">
-              {/* Stats Cards */}
-              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
-                <div className="bg-white rounded-xl shadow-sm border border-slate-200 p-6 hover:shadow-md transition-all">
-                  <div className="flex items-center justify-between">
-                    <div>
-                      <p className="text-sm text-slate-600 mb-1">Total Applications</p>
-                      <p className="text-3xl text-purple-600">{stats.totalApplications}</p>
-                    </div>
-                    <div className="w-12 h-12 bg-purple-100 rounded-lg flex items-center justify-center">
-                      <Users className="w-6 h-6 text-purple-600" />
-                    </div>
-                  </div>
-                </div>
-
-                <div className="bg-white rounded-xl shadow-sm border border-slate-200 p-6 hover:shadow-md transition-all">
-                  <div className="flex items-center justify-between">
-                    <div>
-                      <p className="text-sm text-slate-600 mb-1">Pending Review</p>
-                      <p className="text-3xl text-yellow-600">{stats.pending}</p>
-                    </div>
-                    <div className="w-12 h-12 bg-yellow-100 rounded-lg flex items-center justify-center">
-                      <Clock className="w-6 h-6 text-yellow-600" />
-                    </div>
-                  </div>
-                </div>
-
-                <div className="bg-white rounded-xl shadow-sm border border-slate-200 p-6 hover:shadow-md transition-all">
-                  <div className="flex items-center justify-between">
-                    <div>
-                      <p className="text-sm text-slate-600 mb-1">Approved</p>
-                      <p className="text-3xl text-green-600">{stats.approved}</p>
-                    </div>
-                    <div className="w-12 h-12 bg-green-100 rounded-lg flex items-center justify-center">
-                      <CheckCircle className="w-6 h-6 text-green-600" />
-                    </div>
-                  </div>
-                </div>
-
-                <div className="bg-white rounded-xl shadow-sm border border-slate-200 p-6 hover:shadow-md transition-all">
-                  <div className="flex items-center justify-between">
-                    <div>
-                      <p className="text-sm text-slate-600 mb-1">Fulfillment Rate</p>
-                      <p className="text-3xl text-blue-600">{stats.fulfillmentRate}%</p>
-                    </div>
-                    <div className="w-12 h-12 bg-blue-100 rounded-lg flex items-center justify-center">
-                      <TrendingUp className="w-6 h-6 text-blue-600" />
-                    </div>
-                  </div>
-                </div>
-              </div>
-
-              {/* Applications by Role */}
-              <div className="bg-white rounded-xl shadow-sm border border-slate-200 p-6">
-                <h3 className="text-slate-900 text-lg mb-4 flex items-center gap-2">
-                  <BarChart3 className="w-5 h-5" />
-                  Applications by Role
-                </h3>
-                <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
-                  {Object.entries(stats.byRole).map(([role, count]) => (
-                    <div key={role} className="bg-gradient-to-br from-slate-50 to-white border border-slate-200 rounded-lg p-4 text-center">
-                      <p className="text-2xl text-purple-600 mb-1">{count}</p>
-                      <p className="text-sm text-slate-600">{role}</p>
-                    </div>
-                  ))}
-                </div>
-              </div>
-
-              {/* Recent Applications */}
-              <div className="bg-white rounded-xl shadow-sm border border-slate-200 p-6">
-                <div className="flex items-center justify-between mb-4">
-                  <h3 className="text-slate-900 text-lg">Recent Applications</h3>
-                  <button
-                    onClick={() => setView('applications')}
-                    className="text-blue-600 hover:text-blue-700 text-sm transition-colors"
-                  >
-                    View All
-                  </button>
-                </div>
-                <div className="space-y-3">
-                  {applications.slice(0, 5).map(app => {
-                    const StatusIcon = statusIcons[app.status];
-                    return (
-                      <div key={app.id} className="bg-gradient-to-r from-slate-50 to-white border border-slate-200 rounded-lg p-4 hover:border-blue-300 hover:shadow-md transition-all">
-                        <div className="flex items-center justify-between">
-                          <div className="flex items-center gap-4">
-                            <div className="w-12 h-12 bg-purple-100 rounded-full flex items-center justify-center">
-                              <span className="text-purple-600 text-lg">{app.attendeeName.charAt(0)}</span>
-                            </div>
-                            <div>
-                              <p className="text-slate-900">{app.attendeeName}</p>
-                              <p className="text-sm text-slate-600">{app.appliedRole}</p>
-                            </div>
-                          </div>
-                          <div className="flex items-center gap-3">
-                            <span className={`px-3 py-1 rounded-full text-xs border ${statusColors[app.status]} flex items-center gap-1`}>
-                              <StatusIcon className="w-3 h-3" />
-                              {app.status}
-                            </span>
-                            <button
-                              onClick={() => {
-                                setSelectedApplication(app);
-                                setView('applications');
-                              }}
-                              className="px-3 py-1.5 bg-white border border-slate-200 rounded-lg text-sm hover:border-blue-300 transition-all"
-                            >
-                              <Eye className="w-4 h-4" />
-                            </button>
-                          </div>
-                        </div>
-                      </div>
-                    );
-                  })}
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-    //   </div>
-    );
-  }
-
-  // Applications View
   return (
-    <div className="w-full h-full flex flex-col">
+    <div className="min-h-screen bg-gradient-to-br from-slate-50 via-blue-50/30 to-indigo-50/20">
       {/* Header */}
-      <div className="bg-gradient-to-r from-purple-600 to-blue-600 text-white p-6 flex items-center justify-between">
-        <div className="flex items-center gap-4">
-          <button
-              onClick={() => setView('overview')}
-              className="p-2 hover:bg-white/20 rounded-lg transition-all duration-200"
-            >
-              <ArrowLeft className="w-5 h-5" />
-            </button>
+      <header className="bg-white border-b border-slate-200 sticky top-0 z-50 shadow-sm">
+        <div className="max-w-7xl mx-auto px-6 py-4">
+          <div className="flex items-center justify-between">
             <div>
-              <h1 className="text-2xl mb-1">Volunteer Applications</h1>
-              <p className="text-purple-100 text-sm">{filteredApplications.length} applications</p>
+              <h1 className="text-slate-900 flex items-center gap-2">
+                <Users className="w-6 h-6 text-blue-600" />
+                Volunteer Management
+                {isLiveConnected && (
+                  <span className="px-2 py-1 bg-green-100 text-green-700 rounded text-xs flex items-center gap-1">
+                    <Radio className="w-3 h-3 animate-pulse" />
+                    Live
+                  </span>
+                )}
+              </h1>
+              <p className="text-slate-600 text-sm">
+                Manage your volunteer workforce • Updated{" "}
+                {lastUpdate.toLocaleTimeString()}
+              </p>
+            </div>
+            <div className="flex items-center gap-3">
+              <button
+                onClick={loadVolunteers}
+                className="p-2 hover:bg-slate-100 rounded-lg transition-all"
+              >
+                <RefreshCw className="w-5 h-5 text-slate-700" />
+              </button>
+              <button
+                onClick={() => setShowAddModal(true)}
+                className="px-4 py-2 bg-gradient-to-r from-blue-600 to-indigo-600 text-white rounded-lg hover:shadow-lg transition-all flex items-center gap-2"
+              >
+                <UserPlus className="w-4 h-4" />
+                Add Volunteer
+              </button>
             </div>
           </div>
-          <button className="px-4 py-2.5 bg-white text-purple-600 rounded-lg hover:bg-purple-50 transition-all duration-200 flex items-center gap-2">
-            <Download className="w-4 h-4" />
-            Export
-          </button>
+        </div>
+      </header>
+
+      <main className="max-w-7xl mx-auto px-6 py-8">
+        {/* Stats Dashboard */}
+        <div className="mb-8 grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-4">
+          <div className="bg-white rounded-xl shadow-sm border border-slate-200 p-4 hover:shadow-md transition-all">
+            <div className="flex items-center gap-2 mb-2">
+              <Users className="w-5 h-5 text-blue-600" />
+              <p className="text-slate-600 text-sm">Total</p>
+            </div>
+            <p className="text-2xl font-bold text-slate-900">{stats.total}</p>
+          </div>
+          <div className="bg-white rounded-xl shadow-sm border border-slate-200 p-4 hover:shadow-md transition-all">
+            <div className="flex items-center gap-2 mb-2">
+              <Activity className="w-5 h-5 text-green-600 animate-pulse" />
+              <p className="text-slate-600 text-sm">Active</p>
+            </div>
+            <p className="text-2xl font-bold text-green-700">{stats.active}</p>
+          </div>
+          <div className="bg-white rounded-xl shadow-sm border border-slate-200 p-4 hover:shadow-md transition-all">
+            <div className="flex items-center gap-2 mb-2">
+              <Clock className="w-5 h-5 text-yellow-600" />
+              <p className="text-slate-600 text-sm">On Break</p>
+            </div>
+            <p className="text-2xl font-bold text-yellow-700">
+              {stats.onBreak}
+            </p>
+          </div>
+          <div className="bg-white rounded-xl shadow-sm border border-slate-200 p-4 hover:shadow-md transition-all">
+            <div className="flex items-center gap-2 mb-2">
+              <XCircle className="w-5 h-5 text-slate-600" />
+              <p className="text-slate-600 text-sm">Offline</p>
+            </div>
+            <p className="text-2xl font-bold text-slate-700">{stats.offline}</p>
+          </div>
+          <div className="bg-white rounded-xl shadow-sm border border-slate-200 p-4 hover:shadow-md transition-all">
+            <div className="flex items-center gap-2 mb-2">
+              <Star className="w-5 h-5 text-yellow-500 fill-yellow-500" />
+              <p className="text-slate-600 text-sm">Avg Rating</p>
+            </div>
+            <p className="text-2xl font-bold text-slate-900">
+              {stats.avgRating.toFixed(1)}
+            </p>
+          </div>
+          <div className="bg-white rounded-xl shadow-sm border border-slate-200 p-4 hover:shadow-md transition-all">
+            <div className="flex items-center gap-2 mb-2">
+              <CheckCircle className="w-5 h-5 text-green-600" />
+              <p className="text-slate-600 text-sm">Tasks Done</p>
+            </div>
+            <p className="text-2xl font-bold text-slate-900">
+              {stats.totalTasks}
+            </p>
+          </div>
         </div>
 
         {/* Filters */}
-        <div className="bg-white border-b border-slate-200 p-4">
-          <div className="flex gap-4">
-            <div className="flex-1 relative">
-              <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-slate-400" />
+        <div className="mb-6 bg-white rounded-xl shadow-sm border border-slate-200 p-4">
+          <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
+            <div className="relative">
+              <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 w-5 h-5 text-slate-400" />
               <input
                 type="text"
-                placeholder="Search by name or role..."
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                className="w-full pl-10 pr-4 py-2.5 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-purple-500"
+                placeholder="Search volunteers..."
+                className="w-full pl-10 pr-4 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
               />
             </div>
             <select
-              className="px-4 py-2.5 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-purple-500"
               value={filterStatus}
-              onChange={(e) => setFilterStatus(e.target.value)}
+              onChange={(e) => setFilterStatus(e.target.value as any)}
+              className="px-3 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
             >
               <option value="all">All Status</option>
-              <option value="pending">Pending</option>
-              <option value="under-review">Under Review</option>
-              <option value="approved">Approved</option>
-              <option value="rejected">Rejected</option>
-              <option value="waitlisted">Waitlisted</option>
+              <option value="active">Active</option>
+              <option value="break">On Break</option>
+              <option value="offline">Offline</option>
+            </select>
+            <select
+              value={filterZone}
+              onChange={(e) => setFilterZone(e.target.value)}
+              className="px-3 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+            >
+              <option value="all">All Zones</option>
+              {zones.map((zone) => (
+                <option key={zone} value={zone}>
+                  {zone}
+                </option>
+              ))}
+            </select>
+            <select
+              value={sortBy}
+              onChange={(e) => setSortBy(e.target.value as any)}
+              className="px-3 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+            >
+              <option value="name">Sort by Name</option>
+              <option value="tasks">Sort by Tasks</option>
+              <option value="rating">Sort by Rating</option>
             </select>
           </div>
         </div>
 
-        {/* Applications List */}
-        <div className="flex-1 overflow-y-auto p-6 bg-gradient-to-br from-purple-50 via-blue-50 to-pink-50">
-          <div className="space-y-4">
-            {filteredApplications.map(app => {
-              const StatusIcon = statusIcons[app.status];
-              const isSelected = selectedApplication?.id === app.id;
-
-              return (
-                <div
-                  key={app.id}
-                  className={`bg-white rounded-xl border-2 transition-all ${
-                    isSelected ? 'border-purple-400 shadow-lg' : 'border-slate-200 hover:shadow-md'
-                  }`}
-                >
-                  <div className="p-6">
-                    <div className="space-y-4">
-                      {/* Header */}
-                      <div className="flex items-start justify-between">
-                        <div className="flex items-center gap-4">
-                          <div className="w-16 h-16 bg-gradient-to-br from-purple-500 to-blue-500 rounded-full flex items-center justify-center text-white text-xl">
-                            {app.attendeeName.charAt(0)}
-                          </div>
-                          <div>
-                            <h3 className="text-xl text-slate-900">{app.attendeeName}</h3>
-                            <p className="text-sm text-slate-600">{app.attendeeEmail}</p>
-                            <p className="text-sm text-slate-600">{app.attendeePhone}</p>
-                          </div>
+        {/* Volunteers Table */}
+        <div className="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden">
+          <div className="overflow-x-auto">
+            <table className="w-full">
+              <thead className="bg-slate-50 border-b border-slate-200">
+                <tr>
+                  <th className="px-6 py-4 text-left text-sm font-semibold text-slate-900">
+                    Volunteer
+                  </th>
+                  <th className="px-6 py-4 text-left text-sm font-semibold text-slate-900">
+                    Role
+                  </th>
+                  <th className="px-6 py-4 text-left text-sm font-semibold text-slate-900">
+                    Zone
+                  </th>
+                  <th className="px-6 py-4 text-left text-sm font-semibold text-slate-900">
+                    Status
+                  </th>
+                  <th className="px-6 py-4 text-left text-sm font-semibold text-slate-900">
+                    Tasks
+                  </th>
+                  <th className="px-6 py-4 text-left text-sm font-semibold text-slate-900">
+                    Rating
+                  </th>
+                  <th className="px-6 py-4 text-left text-sm font-semibold text-slate-900">
+                    Actions
+                  </th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-200">
+                {filteredVolunteers.map((volunteer) => (
+                  <tr
+                    key={volunteer.id}
+                    className="hover:bg-slate-50 transition-colors"
+                  >
+                    <td className="px-6 py-4">
+                      <div>
+                        <p className="text-sm font-medium text-slate-900">
+                          {volunteer.name}
+                        </p>
+                        <div className="flex items-center gap-1 text-xs text-slate-600 mt-1">
+                          <Phone className="w-3 h-3" />
+                          {volunteer.contactNumber}
                         </div>
-                        <span className={`px-4 py-2 rounded-lg text-sm border ${statusColors[app.status]} flex items-center gap-2`}>
-                          <StatusIcon className="w-4 h-4" />
-                          {app.status}
+                      </div>
+                    </td>
+                    <td className="px-6 py-4">
+                      <span className="text-sm text-slate-700">
+                        {volunteer.role}
+                      </span>
+                    </td>
+                    <td className="px-6 py-4">
+                      <div className="flex items-center gap-1 text-sm text-slate-700">
+                        <MapPin className="w-3 h-3" />
+                        {volunteer.zone}
+                      </div>
+                    </td>
+                    <td className="px-6 py-4">
+                      <div className="flex items-center gap-2">
+                        <span
+                          className={`px-2 py-1 rounded-full text-xs font-medium flex items-center gap-1 ${getStatusColor(
+                            volunteer.status
+                          )}`}
+                        >
+                          {getStatusIcon(volunteer.status)}
+                          {volunteer.status.toUpperCase()}
                         </span>
                       </div>
-
-                      {/* Role & Details */}
-                      <div className="grid grid-cols-4 gap-4 py-4 border-y border-slate-200">
-                        <div>
-                          <p className="text-xs text-slate-600 mb-1">Applied Role</p>
-                          <p className="text-slate-900">{app.appliedRole}</p>
-                        </div>
-                        <div>
-                          <p className="text-xs text-slate-600 mb-1">Applied Date</p>
-                          <p className="text-slate-900">{new Date(app.appliedAt).toLocaleDateString()}</p>
-                        </div>
-                        <div>
-                          <p className="text-xs text-slate-600 mb-1">Skills</p>
-                          <p className="text-slate-900">{app.skills.length} skills listed</p>
-                        </div>
-                        <div>
-                          <p className="text-xs text-slate-600 mb-1">Documents</p>
-                          <p className="text-slate-900">{app.documents.length} uploaded</p>
-                        </div>
+                    </td>
+                    <td className="px-6 py-4">
+                      <div className="text-sm">
+                        <p className="text-slate-900 font-medium">
+                          {volunteer.completedTasks}/{volunteer.assignedTasks}
+                        </p>
+                        <p className="text-xs text-slate-600">Completed</p>
                       </div>
-
-                      {/* Expanded Details */}
-                      {isSelected && (
-                        <div className="space-y-4 pt-4">
-                          {/* Personal Statement */}
-                          <div>
-                            <p className="text-slate-900 mb-2">Personal Statement</p>
-                            <p className="text-sm text-slate-700 bg-slate-50 p-3 rounded-lg">
-                              {app.personalStatement}
-                            </p>
-                          </div>
-
-                          {/* Skills */}
-                          <div>
-                            <p className="text-slate-900 mb-2">Skills & Expertise</p>
-                            <div className="flex flex-wrap gap-2">
-                              {app.skills.map(skill => (
-                                <span key={skill.id} className="px-3 py-1.5 bg-purple-100 text-purple-700 rounded-lg text-sm border border-purple-300">
-                                  {skill.name} ({skill.level})
-                                  {skill.yearsOfExperience && ` • ${skill.yearsOfExperience} yrs`}
-                                </span>
-                              ))}
-                            </div>
-                          </div>
-
-                          {/* Documents */}
-                          <div>
-                            <p className="text-slate-900 mb-2">Uploaded Documents</p>
-                            <div className="grid grid-cols-2 gap-2">
-                              {app.documents.map(doc => (
-                                <div key={doc.id} className="bg-slate-50 border border-slate-200 rounded-lg p-3">
-                                  <div className="flex items-center gap-2">
-                                    <FileText className="w-4 h-4 text-blue-600" />
-                                    <div className="flex-1 min-w-0">
-                                      <p className="text-sm text-slate-900 truncate">{doc.name}</p>
-                                      <p className="text-xs text-slate-600">
-                                        {doc.type} • {(doc.size / 1024).toFixed(1)} KB
-                                      </p>
-                                    </div>
-                                    {doc.verified && (
-                                      <CheckCircle className="w-4 h-4 text-green-600" />
-                                    )}
-                                  </div>
-                                </div>
-                              ))}
-                            </div>
-                          </div>
-
-                          {/* Recognitions */}
-                          {app.recognitions.length > 0 && (
-                            <div>
-                              <p className="text-slate-900 mb-2">Awards & Recognition</p>
-                              <div className="space-y-2">
-                                {app.recognitions.map(rec => (
-                                  <div key={rec.id} className="bg-yellow-50 border border-yellow-200 rounded-lg p-3">
-                                    <div className="flex items-start gap-3">
-                                      <Award className="w-5 h-5 text-yellow-600 flex-shrink-0 mt-0.5" />
-                                      <div>
-                                        <p className="text-slate-900">{rec.title}</p>
-                                        <p className="text-sm text-slate-600">
-                                          {rec.organization} • {rec.date}
-                                        </p>
-                                        {rec.description && (
-                                          <p className="text-sm text-slate-700 mt-1">{rec.description}</p>
-                                        )}
-                                      </div>
-                                    </div>
-                                  </div>
-                                ))}
-                              </div>
-                            </div>
-                          )}
-
-                          {/* Previous Experience */}
-                          {app.previousVolunteerExperience && (
-                            <div>
-                              <p className="text-slate-900 mb-2">Previous Volunteer Experience</p>
-                              <p className="text-sm text-slate-700 bg-slate-50 p-3 rounded-lg">
-                                {app.previousVolunteerExperience}
-                              </p>
-                            </div>
-                          )}
-                        </div>
-                      )}
-
-                      {/* Actions */}
-                      <div className="flex gap-2">
+                    </td>
+                    <td className="px-6 py-4">
+                      <div className="flex items-center gap-1">
+                        <Star className="w-4 h-4 text-yellow-500 fill-yellow-500" />
+                        <span className="text-sm font-medium text-slate-900">
+                          {volunteer.rating.toFixed(1)}
+                        </span>
+                      </div>
+                    </td>
+                    <td className="px-6 py-4">
+                      <div className="flex items-center gap-2">
                         <button
-                          onClick={() => setSelectedApplication(isSelected ? null : app)}
-                          className="px-4 py-2 bg-white border border-slate-200 rounded-lg hover:border-blue-300 transition-all flex items-center gap-2"
+                          onClick={() => {
+                            setSelectedVolunteer(volunteer);
+                            setShowDetailsModal(true);
+                          }}
+                          className="p-1.5 text-blue-600 hover:bg-blue-50 rounded transition-all"
+                          title="View Details"
                         >
-                          <Eye className="w-4 h-4" />
-                          {isSelected ? 'Hide Details' : 'View Details'}
+                          <Activity className="w-4 h-4" />
                         </button>
-                        
-                        {app.status === 'pending' && (
-                          <>
-                            <button
-                              onClick={() => handleUpdateStatus(app.id, 'approved')}
-                              className="px-4 py-2 bg-green-600 text-white rounded-lg hover:bg-green-700 transition-all flex items-center gap-2"
-                            >
-                              <CheckCircle className="w-4 h-4" />
-                              Approve
-                            </button>
-                            <button
-                              onClick={() => handleUpdateStatus(app.id, 'rejected')}
-                              className="px-4 py-2 bg-red-600 text-white rounded-lg hover:bg-red-700 transition-all flex items-center gap-2"
-                            >
-                              <XCircle className="w-4 h-4" />
-                              Reject
-                            </button>
-                            <button
-                              onClick={() => handleUpdateStatus(app.id, 'under-review')}
-                              className="px-4 py-2 bg-white border border-slate-200 rounded-lg hover:border-blue-300 transition-all flex items-center gap-2"
-                            >
-                              <AlertCircle className="w-4 h-4" />
-                              Review Later
-                            </button>
-                          </>
-                        )}
+                        <button
+                          onClick={() => openEditModal(volunteer)}
+                          className="p-1.5 text-purple-600 hover:bg-purple-50 rounded transition-all"
+                          title="Edit"
+                        >
+                          <Edit className="w-4 h-4" />
+                        </button>
+                        <button
+                          onClick={() => {
+                            setSelectedVolunteer(volunteer);
+                            setShowDeleteModal(true);
+                          }}
+                          className="p-1.5 text-red-600 hover:bg-red-50 rounded transition-all"
+                          title="Delete"
+                        >
+                          <Trash2 className="w-4 h-4" />
+                        </button>
                       </div>
-                    </div>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </main>
+
+      {/* Add/Edit Modal */}
+      {(showAddModal || showEditModal) && (
+        <div className="fixed inset-0 bg-black/50 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+          <div className="bg-white rounded-2xl max-w-2xl w-full max-h-[90vh] overflow-y-auto shadow-2xl">
+            <div className="p-6 border-b border-slate-200">
+              <h2 className="text-2xl text-slate-900">
+                {showAddModal ? "Add New Volunteer" : "Edit Volunteer"}
+              </h2>
+            </div>
+            <div className="p-6 space-y-4">
+              <div>
+                <label className="block text-slate-700 mb-2">Name *</label>
+                <input
+                  type="text"
+                  value={formData.name}
+                  onChange={(e) =>
+                    setFormData({ ...formData, name: e.target.value })
+                  }
+                  className="w-full px-4 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500"
+                  placeholder="Enter volunteer name"
+                />
+              </div>
+              <div>
+                <label className="block text-slate-700 mb-2">Role *</label>
+                <input
+                  type="text"
+                  value={formData.role}
+                  onChange={(e) =>
+                    setFormData({ ...formData, role: e.target.value })
+                  }
+                  className="w-full px-4 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500"
+                  placeholder="e.g., Crowd Management, Medical Support"
+                />
+              </div>
+              <div>
+                <label className="block text-slate-700 mb-2">Zone *</label>
+                <input
+                  type="text"
+                  value={formData.zone}
+                  onChange={(e) =>
+                    setFormData({ ...formData, zone: e.target.value })
+                  }
+                  className="w-full px-4 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500"
+                  placeholder="e.g., Section A, Main Entrance"
+                />
+              </div>
+              <div>
+                <label className="block text-slate-700 mb-2">
+                  Contact Number *
+                </label>
+                <input
+                  type="tel"
+                  value={formData.contactNumber}
+                  onChange={(e) =>
+                    setFormData({ ...formData, contactNumber: e.target.value })
+                  }
+                  className="w-full px-4 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500"
+                  placeholder="+91 98765 43210"
+                />
+              </div>
+              <div>
+                <label className="block text-slate-700 mb-2">Skills</label>
+                <div className="flex gap-2 mb-2">
+                  <input
+                    type="text"
+                    value={skillInput}
+                    onChange={(e) => setSkillInput(e.target.value)}
+                    onKeyPress={(e) => e.key === "Enter" && addSkill()}
+                    className="flex-1 px-4 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500"
+                    placeholder="Add a skill"
+                  />
+                  <button
+                    onClick={addSkill}
+                    className="px-4 py-2 bg-blue-100 text-blue-700 rounded-lg hover:bg-blue-200 transition-all"
+                  >
+                    Add
+                  </button>
+                </div>
+                <div className="flex flex-wrap gap-2">
+                  {formData.skills.map((skill, index) => (
+                    <span
+                      key={index}
+                      className="px-3 py-1 bg-blue-50 text-blue-700 rounded-full text-sm flex items-center gap-2"
+                    >
+                      {skill}
+                      <button
+                        onClick={() => removeSkill(skill)}
+                        className="hover:text-blue-900"
+                      >
+                        ×
+                      </button>
+                    </span>
+                  ))}
+                </div>
+              </div>
+            </div>
+            <div className="p-6 border-t border-slate-200 flex gap-3">
+              <button
+                onClick={() => {
+                  showAddModal
+                    ? setShowAddModal(false)
+                    : setShowEditModal(false);
+                  resetForm();
+                }}
+                className="flex-1 px-6 py-3 border border-slate-300 text-slate-700 rounded-xl hover:bg-slate-50 transition-all"
+              >
+                Cancel
+              </button>
+              <button
+                onClick={
+                  showAddModal ? handleAddVolunteer : handleUpdateVolunteer
+                }
+                className="flex-1 px-6 py-3 bg-gradient-to-r from-blue-600 to-indigo-600 text-white rounded-xl hover:shadow-lg transition-all"
+              >
+                {showAddModal ? "Add Volunteer" : "Save Changes"}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Delete Modal */}
+      {showDeleteModal && selectedVolunteer && (
+        <div className="fixed inset-0 bg-black/50 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+          <div className="bg-white rounded-2xl max-w-md w-full shadow-2xl">
+            <div className="p-6 border-b border-slate-200">
+              <div className="w-12 h-12 bg-red-100 rounded-full flex items-center justify-center mx-auto mb-4">
+                <AlertCircle className="w-6 h-6 text-red-600" />
+              </div>
+              <h2 className="text-2xl text-slate-900 text-center">
+                Remove Volunteer?
+              </h2>
+            </div>
+            <div className="p-6">
+              <p className="text-slate-700 text-center">
+                Are you sure you want to remove{" "}
+                <strong>{selectedVolunteer.name}</strong> from the volunteer
+                list?
+              </p>
+            </div>
+            <div className="p-6 border-t border-slate-200 flex gap-3">
+              <button
+                onClick={() => setShowDeleteModal(false)}
+                className="flex-1 px-6 py-3 border border-slate-300 text-slate-700 rounded-xl hover:bg-slate-50 transition-all"
+              >
+                Cancel
+              </button>
+              <button
+                onClick={handleDeleteVolunteer}
+                className="flex-1 px-6 py-3 bg-gradient-to-r from-red-600 to-orange-600 text-white rounded-xl hover:shadow-lg transition-all"
+              >
+                Remove
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Details Modal */}
+      {showDetailsModal && selectedVolunteer && (
+        <div className="fixed inset-0 bg-black/50 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+          <div className="bg-white rounded-2xl max-w-2xl w-full max-h-[90vh] overflow-y-auto shadow-2xl">
+            <div className="p-6 border-b border-slate-200">
+              <h2 className="text-2xl text-slate-900">Volunteer Details</h2>
+            </div>
+            <div className="p-6 space-y-6">
+              <div className="flex items-start gap-4">
+                <div className="w-16 h-16 bg-gradient-to-br from-blue-600 to-indigo-600 rounded-xl flex items-center justify-center text-white text-2xl font-bold">
+                  {selectedVolunteer.name.charAt(0)}
+                </div>
+                <div className="flex-1">
+                  <h3 className="text-xl font-bold text-slate-900">
+                    {selectedVolunteer.name}
+                  </h3>
+                  <p className="text-slate-600">{selectedVolunteer.role}</p>
+                  <div
+                    className={`inline-flex items-center gap-1 px-3 py-1 rounded-full text-sm mt-2 ${getStatusColor(
+                      selectedVolunteer.status
+                    )}`}
+                  >
+                    {getStatusIcon(selectedVolunteer.status)}
+                    {selectedVolunteer.status.toUpperCase()}
                   </div>
                 </div>
-              );
-            })}
-          </div>
+              </div>
 
-          {filteredApplications.length === 0 && (
-            <div className="bg-white rounded-xl p-12 text-center">
-              <Users className="w-16 h-16 mx-auto text-slate-400 mb-4" />
-              <h3 className="text-xl text-slate-900 mb-2">No applications found</h3>
-              <p className="text-slate-600">Try adjusting your filters</p>
+              <div className="grid grid-cols-2 gap-4">
+                <div className="bg-blue-50 rounded-lg p-4">
+                  <p className="text-xs text-blue-600 mb-1">Zone</p>
+                  <p className="text-lg font-bold text-slate-900">
+                    {selectedVolunteer.zone}
+                  </p>
+                </div>
+                <div className="bg-green-50 rounded-lg p-4">
+                  <p className="text-xs text-green-600 mb-1">Rating</p>
+                  <p className="text-lg font-bold text-slate-900">
+                    {selectedVolunteer.rating.toFixed(1)} ⭐
+                  </p>
+                </div>
+                <div className="bg-purple-50 rounded-lg p-4">
+                  <p className="text-xs text-purple-600 mb-1">Tasks Assigned</p>
+                  <p className="text-lg font-bold text-slate-900">
+                    {selectedVolunteer.assignedTasks}
+                  </p>
+                </div>
+                <div className="bg-amber-50 rounded-lg p-4">
+                  <p className="text-xs text-amber-600 mb-1">Tasks Completed</p>
+                  <p className="text-lg font-bold text-slate-900">
+                    {selectedVolunteer.completedTasks}
+                  </p>
+                </div>
+              </div>
+
+              <div>
+                <p className="text-slate-700 font-medium mb-2">Contact</p>
+                <p className="text-slate-600">
+                  {selectedVolunteer.contactNumber}
+                </p>
+              </div>
+
+              {selectedVolunteer.currentTask && (
+                <div className="bg-slate-50 rounded-lg p-4">
+                  <p className="text-slate-700 font-medium mb-2">
+                    Current Task
+                  </p>
+                  <p className="text-slate-600">
+                    {selectedVolunteer.currentTask}
+                  </p>
+                </div>
+              )}
+
+              <div>
+                <p className="text-slate-700 font-medium mb-2">Skills</p>
+                <div className="flex flex-wrap gap-2">
+                  {selectedVolunteer.skills.map((skill, index) => (
+                    <span
+                      key={index}
+                      className="px-3 py-1 bg-blue-100 text-blue-700 rounded-full text-sm"
+                    >
+                      {skill}
+                    </span>
+                  ))}
+                </div>
+              </div>
+
+              <div className="flex gap-3">
+                <button
+                  onClick={() => handleAssignTask(selectedVolunteer.id)}
+                  className="flex-1 px-4 py-2 bg-blue-100 text-blue-700 rounded-lg hover:bg-blue-200 transition-all"
+                >
+                  Assign Task
+                </button>
+                <button
+                  onClick={() =>
+                    handleChangeStatus(
+                      selectedVolunteer.id,
+                      selectedVolunteer.status === "active" ? "break" : "active"
+                    )
+                  }
+                  className="flex-1 px-4 py-2 bg-green-100 text-green-700 rounded-lg hover:bg-green-200 transition-all"
+                >
+                  {selectedVolunteer.status === "active"
+                    ? "Set Break"
+                    : "Set Active"}
+                </button>
+              </div>
             </div>
-          )}
+            <div className="p-6 border-t border-slate-200">
+              <button
+                onClick={() => setShowDetailsModal(false)}
+                className="w-full px-6 py-3 bg-slate-100 text-slate-700 rounded-xl hover:bg-slate-200 transition-all"
+              >
+                Close
+              </button>
+            </div>
+          </div>
         </div>
-      </div>
+      )}
+    </div>
   );
 }
 

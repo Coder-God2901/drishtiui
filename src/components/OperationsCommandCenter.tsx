@@ -17,6 +17,10 @@ import {
   Zap,
 } from "lucide-react";
 import { IndianMap, INDIAN_VENUES } from "./IndianMap";
+import {
+  useIncidents,
+  useIncidentStatistics,
+} from "../services/incidentContext";
 
 interface OperationsCommandCenterProps {
   onClose: () => void;
@@ -25,98 +29,30 @@ interface OperationsCommandCenterProps {
 export function OperationsCommandCenter({
   onClose,
 }: OperationsCommandCenterProps) {
-  const incidents = [
-    {
-      type: "Medical Emergency",
-      location: "Gate 3 - VIP Zone",
-      time: "10:45 AM",
-      status: "Critical",
-      color: "red",
-      responder: "Alpha Team",
-      eta: "2 mins",
-    },
-    {
-      type: "Crowd Congestion",
-      location: "Main Stage Area",
-      time: "10:42 AM",
-      status: "Warning",
-      color: "amber",
-      responder: "Bravo Team",
-      eta: "5 mins",
-    },
-    {
-      type: "Equipment Failure",
-      location: "Sound Booth 2",
-      time: "10:38 AM",
-      status: "In Progress",
-      color: "blue",
-      responder: "Tech Support",
-      eta: "10 mins",
-    },
-    {
-      type: "Lost Child Report",
-      location: "Food Court Zone",
-      time: "10:35 AM",
-      status: "Resolved",
-      color: "green",
-      responder: "Charlie Team",
-      eta: "Completed",
-    },
-    {
-      type: "Unauthorized Access",
-      location: "Backstage Area",
-      time: "10:30 AM",
-      status: "Critical",
-      color: "red",
-      responder: "Security Team",
-      eta: "On Site",
-    },
-    {
-      type: "First Aid Request",
-      location: "Section B - Row 12",
-      time: "10:28 AM",
-      status: "Resolved",
-      color: "green",
-      responder: "Medical Team",
-      eta: "Completed",
-    },
-    {
-      type: "Weather Alert",
-      location: "All Zones",
-      time: "10:25 AM",
-      status: "Warning",
-      color: "amber",
-      responder: "Monitoring",
-      eta: "Ongoing",
-    },
-    {
-      type: "Parking Overflow",
-      location: "Lot C",
-      time: "10:20 AM",
-      status: "In Progress",
-      color: "blue",
-      responder: "Delta Team",
-      eta: "15 mins",
-    },
-    {
-      type: "Fire Alarm Test",
-      location: "North Wing",
-      time: "10:15 AM",
-      status: "Resolved",
-      color: "green",
-      responder: "Safety Team",
-      eta: "Completed",
-    },
-    {
-      type: "Power Fluctuation",
-      location: "Lighting System",
-      time: "10:10 AM",
-      status: "Resolved",
-      color: "green",
-      responder: "Electrical Team",
-      eta: "Completed",
-    },
-  ];
+  // Use incident context to get real-time incidents
+  const { incidents: allIncidents } = useIncidents();
+  const incidentStats = useIncidentStatistics();
+
+  // Convert incidents from service to component format
+  const incidents = allIncidents.map((incident) => ({
+    type: incident.type,
+    location: incident.location,
+    time: new Date(incident.timestamp).toLocaleTimeString("en-US", {
+      hour: "2-digit",
+      minute: "2-digit",
+    }),
+    status:
+      incident.severity === "critical" || incident.severity === "high"
+        ? "Critical"
+        : incident.severity === "medium"
+        ? "Warning"
+        : incident.status === "resolved"
+        ? "Resolved"
+        : "In Progress",
+    color: incident.color,
+    responder: incident.responder || "Unassigned",
+    eta: incident.eta || "Calculating...",
+  }));
 
   const analytics = [
     {
@@ -142,8 +78,8 @@ export function OperationsCommandCenter({
     },
     {
       label: "Active Alerts",
-      value: "5",
-      change: "3 resolved today",
+      value: String(incidentStats.active),
+      change: `${incidentStats.resolved} resolved today`,
       trend: "stable",
       icon: AlertTriangle,
     },
