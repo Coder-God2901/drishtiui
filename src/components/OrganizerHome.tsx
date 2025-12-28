@@ -13,8 +13,20 @@ import {
   TrendingUp,
 } from "lucide-react";
 
+interface Event {
+  id: string;
+  title: string;
+  date: string;
+  location: string;
+  capacity: string;
+  attendees: number;
+  status: string;
+  statusColor: string;
+  type: string;
+}
+
 interface OrganizerHomeProps {
-  onSelectEvent?: (eventId: string) => void;
+  onSelectEvent?: (event: Event) => void;
   onCreateEvent?: () => void;
 }
 
@@ -333,7 +345,7 @@ export function OrganizerHome({
                 <button
                   onClick={(e) => {
                     e.stopPropagation();
-                    onSelectEvent && onSelectEvent(event.id);
+                    onSelectEvent && onSelectEvent(event);
                   }}
                   className="w-full py-2.5 border border-slate-300 rounded-lg text-slate-700 hover:bg-slate-50 transition-colors text-sm"
                 >

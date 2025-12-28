@@ -1,6 +1,7 @@
 import { EventSidebar } from "./EventSidebar";
 import { EventHub } from "./EventHub";
 import { LiveHeatmapView } from "./LiveHeatmapView";
+import { LiveMonitoring } from "./LiveMonitoring";
 import { SchedulePage } from "./SchedulePage";
 import { ScheduleTeamsView } from "./ScheduleTeamsView";
 import VolunteerManagement from "./VolunteerManagement";
@@ -17,12 +18,22 @@ import { DigitalTwinLive } from "./DigitalTwinLive";
 import { OrganizerCRUDPanel } from "./OrganizerCRUDPanel";
 import { GateControlPage } from "./GateControlPage";
 import { AlertsIncidentCenter } from "./AlertsIncidentCenter";
+import { DispatchCenterPage } from "./DispatchCenterPage";
+import { AICommandCenter } from "./AICommandCenter";
+import { AutomationPolicyPage } from "./AutomationPolicyPage";
+import { CrowdIntelligencePage } from "./CrowdIntelligencePage";
+import { PostEventAnalysisPage } from "./PostEventAnalysisPage";
+import { HeatmapCrowdDensity } from "./HeatmapCrowdDensity";
+import { EventOverview } from "./EventOverview";
+import { EventDetails } from "./EventDetails";
+import { LaunchLivePage } from "./LaunchLivePage";
 import { useState } from "react";
 
 interface EventCommandCenterProps {
   eventId: string;
   onBack: () => void;
   onCreateEvent: () => void;
+  initialView?: string;
 }
 
 // UI-only orchestration component inspired by DrishtiX-clone.
@@ -31,8 +42,16 @@ export function EventCommandCenter({
   eventId,
   onBack,
   onCreateEvent,
+  initialView = "dashboard",
 }: EventCommandCenterProps) {
-  const [currentView, setCurrentView] = useState<string>("dashboard");
+  const [currentView, setCurrentView] = useState<string>(initialView);
+  const [previousView, setPreviousView] = useState<string>("dashboard");
+
+  // Custom navigation handler to track previous view
+  const handleNavigate = (newView: string) => {
+    setPreviousView(currentView);
+    setCurrentView(newView);
+  };
 
   const renderView = () => {
     switch (currentView) {
@@ -41,10 +60,24 @@ export function EventCommandCenter({
         return (
           <EventDashboard
             eventId={eventId}
-            onNavigate={setCurrentView}
+            onNavigate={handleNavigate}
             onBack={onBack}
             onSwitchEvent={onBack}
             onCreateEvent={onCreateEvent}
+          />
+        );
+      case "event-overview":
+        return (
+          <EventOverview
+            onBack={onBack}
+            onNavigate={handleNavigate}
+          />
+        );
+      case "event-details":
+        return (
+          <EventDetails
+            onBack={() => setCurrentView("dashboard")}
+            onNavigate={handleNavigate}
           />
         );
       case "venue-mapping":
@@ -60,15 +93,15 @@ export function EventCommandCenter({
       case "analytics-setup":
         return <AnalyticsSetupView onBack={onBack} />;
       case "live-heatmap":
+        return <HeatmapCrowdDensity onBack={() => setCurrentView("dashboard")} />;
       case "live-monitoring":
-        return <LiveHeatmapView onBack={onBack} />;
+        return <LiveMonitoring onBack={onBack} setCurrentView={handleNavigate} />;
       case "digital-twin":
         return <DigitalTwinSetup onBack={onBack} />;
       case "digital-twin-live":
         return <DigitalTwinLive onBack={onBack} />;
       case "go-live":
-        // Show LiveHeatmapView when Go Live is clicked
-        return <LiveHeatmapView onBack={() => setCurrentView("dashboard")} />;
+        return <LaunchLivePage onBack={() => setCurrentView(previousView)} />;
       case "event-crud":
         return <EventCRUDManager onBack={onBack} />;
       case "venue-pipeline":
@@ -88,11 +121,21 @@ export function EventCommandCenter({
         return (
           <AlertsIncidentCenter onBack={() => setCurrentView("dashboard")} />
         );
+      case "dispatch-center":
+        return <DispatchCenterPage onBack={() => setCurrentView("dashboard")} />;
+      case "ai-command":
+        return <AICommandCenter onBack={() => setCurrentView("dashboard")} />;
+      case "policies":
+        return <AutomationPolicyPage onBack={() => setCurrentView("dashboard")} />;
+      case "intelligence":
+        return <CrowdIntelligencePage onBack={() => setCurrentView("dashboard")} />;
+      case "post-event":
+        return <PostEventAnalysisPage onBack={() => setCurrentView("dashboard")} />;
       default:
         return (
           <EventDashboard
             eventId={eventId}
-            onNavigate={setCurrentView}
+            onNavigate={handleNavigate}
             onBack={onBack}
             onSwitchEvent={onBack}
             onCreateEvent={onCreateEvent}
@@ -106,7 +149,7 @@ export function EventCommandCenter({
       <div className="max-w-7xl mx-auto flex gap-6 px-6 py-8">
         <EventSidebar
           currentView={currentView}
-          onNavigate={setCurrentView}
+          onNavigate={handleNavigate}
           isLive={true}
         />
 

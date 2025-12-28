@@ -22,10 +22,14 @@ interface LeafletMapProps {
   zoom?: number;
   height?: string;
   markers?: Array<{
+    id?: string;
     position: [number, number];
     label: string;
     color?: string;
   }>;
+  onMarkerClick?: (markerId: string) => void;
+  className?: string;
+  style?: React.CSSProperties;
 }
 
 export function LeafletMap({
@@ -33,6 +37,9 @@ export function LeafletMap({
   zoom = 13,
   height = "100%",
   markers = [],
+  onMarkerClick,
+  className,
+  style: customStyle,
 }: LeafletMapProps) {
   const mapRef = useRef<HTMLDivElement>(null);
   const mapInstanceRef = useRef<L.Map | null>(null);
@@ -149,11 +156,17 @@ export function LeafletMap({
         iconAnchor: [20, 20],
       });
 
-      L.marker(marker.position, { icon: customIcon }).addTo(map).bindPopup(`
+      const markerInstance = L.marker(marker.position, { icon: customIcon }).addTo(map).bindPopup(`
           <div style="padding: 8px; text-align: center;">
             <strong style="font-size: 14px; color: #1e293b;">${marker.label}</strong>
           </div>
         `);
+
+      if (onMarkerClick && marker.id) {
+        markerInstance.on('click', () => {
+          onMarkerClick(marker.id!);
+        });
+      }
     });
 
     // Add animation styles
@@ -197,12 +210,14 @@ export function LeafletMap({
   return (
     <div
       ref={mapRef}
+      className={className}
       style={{
         width: "100%",
         height,
         borderRadius: "12px",
         overflow: "hidden",
         boxShadow: "0 10px 40px rgba(0,0,0,0.2)",
+        ...customStyle,
       }}
     />
   );

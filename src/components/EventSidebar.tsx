@@ -53,16 +53,10 @@ export function EventSidebar({
       route: "alerts",
     },
     {
-      id: "ai-safety",
-      label: "AI Safety Recommendations",
-      icon: Zap,
-      route: "ai-safety",
-    },
-    {
       id: "dispatch",
       label: "Dispatch Center",
       icon: Radio,
-      route: "volunteer-dispatch",
+      route: "dispatch-center",
     },
     {
       id: "gate-control",
@@ -83,7 +77,7 @@ export function EventSidebar({
       id: "overview",
       label: "Event Overview",
       icon: LayoutDashboard,
-      route: "dashboard",
+      route: "event-overview",
     },
     {
       id: "details",
@@ -126,10 +120,28 @@ export function EventSidebar({
 
   const managementItems = [
     {
-      id: "crud",
-      label: "CRUD Manager",
-      icon: FolderKanban,
-      route: "event-crud",
+      id: "ai-command",
+      label: "AI Command Center",
+      icon: Zap,
+      route: "ai-command",
+    },
+    {
+      id: "policies",
+      label: "Policy & Automation Rules",
+      icon: Shield,
+      route: "policies",
+    },
+    {
+      id: "intelligence",
+      label: "Crowd Intelligence",
+      icon: BarChart3,
+      route: "intelligence",
+    },
+    {
+      id: "post-event",
+      label: "Post-Event Analysis",
+      icon: FileBarChart,
+      route: "post-event",
     },
     {
       id: "crud-panel",
@@ -138,7 +150,6 @@ export function EventSidebar({
       route: "crud-panel",
     },
     { id: "data", label: "Data Hub", icon: Database, route: "master-data" },
-    { id: "reports", label: "Reports", icon: FileBarChart, route: "reports" },
     { id: "settings", label: "Settings", icon: Settings, route: "settings" },
   ];
 

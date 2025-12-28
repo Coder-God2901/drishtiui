@@ -575,287 +575,287 @@ export function AlertsIncidentCenter({ onBack }: AlertsIncidentCenterProps) {
         </div>
       </div>
 
-      {/* Main Content - 2 Column Layout */}
+      {/* Main Content - Vertical Layout */}
       <div className="max-w-7xl mx-auto px-6 py-6">
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-          {/* LEFT: Incident Map */}
-          <div className="lg:col-span-2">
-            <div className="bg-white rounded-xl shadow-lg border border-slate-200 overflow-hidden">
-              <div className="px-6 py-4 border-b border-slate-200 bg-gradient-to-r from-slate-50 to-white">
-                <h2 className="text-lg font-bold text-slate-900 flex items-center gap-2">
-                  <MapPin className="w-5 h-5 text-blue-600" />
-                  Incident Map
-                </h2>
-                <p className="text-slate-600 text-sm mt-0.5">
-                  Click on markers to view incident details
-                </p>
-              </div>
+        {/* 1️⃣ Incident Map Section (FULL WIDTH TOP) */}
+        <div className="mb-6">
+          <div className="bg-white rounded-xl shadow-lg border border-slate-200 overflow-hidden">
+            <div className="px-6 py-4 border-b border-slate-200 bg-gradient-to-r from-slate-50 to-white">
+              <h2 className="text-lg font-bold text-slate-900 flex items-center gap-2">
+                <MapPin className="w-5 h-5 text-blue-600" />
+                Incident Map
+              </h2>
+              <p className="text-slate-600 text-sm mt-0.5">
+                Click on markers to view incident details
+              </p>
+            </div>
 
-              {/* Map Canvas */}
-              <div className="relative bg-slate-100 h-[600px]">
-                {/* Simplified venue map background */}
-                <svg className="w-full h-full" viewBox="0 0 800 600">
-                  {/* Venue boundaries */}
-                  <rect
-                    x="50"
-                    y="50"
-                    width="700"
-                    height="500"
-                    fill="#f1f5f9"
-                    stroke="#cbd5e1"
-                    strokeWidth="2"
-                    rx="8"
-                  />
+            {/* Map Canvas */}
+            <div className="relative bg-slate-100 h-[600px]">
+              {/* Simplified venue map background */}
+              <svg className="w-full h-full" viewBox="0 0 800 600">
+                {/* Venue boundaries */}
+                <rect
+                  x="50"
+                  y="50"
+                  width="700"
+                  height="500"
+                  fill="#f1f5f9"
+                  stroke="#cbd5e1"
+                  strokeWidth="2"
+                  rx="8"
+                />
 
-                  {/* Zones */}
-                  <rect
-                    x="100"
-                    y="100"
-                    width="200"
-                    height="200"
-                    fill="#e0f2fe"
-                    stroke="#0284c7"
-                    strokeWidth="1"
-                    strokeDasharray="5,5"
-                  />
-                  <text
-                    x="200"
-                    y="140"
-                    textAnchor="middle"
-                    className="fill-slate-600 text-xs"
-                  >
-                    Zone A - Main Stage
-                  </text>
+                {/* Zones */}
+                <rect
+                  x="100"
+                  y="100"
+                  width="200"
+                  height="200"
+                  fill="#e0f2fe"
+                  stroke="#0284c7"
+                  strokeWidth="1"
+                  strokeDasharray="5,5"
+                />
+                <text
+                  x="200"
+                  y="140"
+                  textAnchor="middle"
+                  className="fill-slate-600 text-xs"
+                >
+                  Zone A - Main Stage
+                </text>
 
-                  <rect
-                    x="350"
-                    y="100"
-                    width="200"
-                    height="200"
-                    fill="#dcfce7"
-                    stroke="#16a34a"
-                    strokeWidth="1"
-                    strokeDasharray="5,5"
-                  />
-                  <text
-                    x="450"
-                    y="140"
-                    textAnchor="middle"
-                    className="fill-slate-600 text-xs"
-                  >
-                    Zone B - East Entrance
-                  </text>
+                <rect
+                  x="350"
+                  y="100"
+                  width="200"
+                  height="200"
+                  fill="#dcfce7"
+                  stroke="#16a34a"
+                  strokeWidth="1"
+                  strokeDasharray="5,5"
+                />
+                <text
+                  x="450"
+                  y="140"
+                  textAnchor="middle"
+                  className="fill-slate-600 text-xs"
+                >
+                  Zone B - East Entrance
+                </text>
 
-                  <rect
-                    x="100"
-                    y="320"
-                    width="200"
-                    height="200"
-                    fill="#fef3c7"
-                    stroke="#ca8a04"
-                    strokeWidth="1"
-                    strokeDasharray="5,5"
-                  />
-                  <text
-                    x="200"
-                    y="360"
-                    textAnchor="middle"
-                    className="fill-slate-600 text-xs"
-                  >
-                    Zone C - Food Court
-                  </text>
+                <rect
+                  x="100"
+                  y="320"
+                  width="200"
+                  height="200"
+                  fill="#fef3c7"
+                  stroke="#ca8a04"
+                  strokeWidth="1"
+                  strokeDasharray="5,5"
+                />
+                <text
+                  x="200"
+                  y="360"
+                  textAnchor="middle"
+                  className="fill-slate-600 text-xs"
+                >
+                  Zone C - Food Court
+                </text>
 
-                  <rect
-                    x="350"
-                    y="320"
-                    width="200"
-                    height="200"
-                    fill="#f3e8ff"
-                    stroke="#9333ea"
-                    strokeWidth="1"
-                    strokeDasharray="5,5"
-                  />
-                  <text
-                    x="450"
-                    y="360"
-                    textAnchor="middle"
-                    className="fill-slate-600 text-xs"
-                  >
-                    Zone D - Parking Area
-                  </text>
+                <rect
+                  x="350"
+                  y="320"
+                  width="200"
+                  height="200"
+                  fill="#f3e8ff"
+                  stroke="#9333ea"
+                  strokeWidth="1"
+                  strokeDasharray="5,5"
+                />
+                <text
+                  x="450"
+                  y="360"
+                  textAnchor="middle"
+                  className="fill-slate-600 text-xs"
+                >
+                  Zone D - Parking Area
+                </text>
 
-                  {/* Gates */}
-                  <circle cx="150" cy="50" r="8" fill="#6366f1" />
-                  <text
-                    x="150"
-                    y="40"
-                    textAnchor="middle"
-                    className="fill-slate-700 text-xs font-semibold"
-                  >
-                    Gate 1
-                  </text>
+                {/* Gates */}
+                <circle cx="150" cy="50" r="8" fill="#6366f1" />
+                <text
+                  x="150"
+                  y="40"
+                  textAnchor="middle"
+                  className="fill-slate-700 text-xs font-semibold"
+                >
+                  Gate 1
+                </text>
 
-                  <circle cx="400" cy="50" r="8" fill="#6366f1" />
-                  <text
-                    x="400"
-                    y="40"
-                    textAnchor="middle"
-                    className="fill-slate-700 text-xs font-semibold"
-                  >
-                    Gate 3
-                  </text>
+                <circle cx="400" cy="50" r="8" fill="#6366f1" />
+                <text
+                  x="400"
+                  y="40"
+                  textAnchor="middle"
+                  className="fill-slate-700 text-xs font-semibold"
+                >
+                  Gate 3
+                </text>
 
-                  <circle cx="650" cy="300" r="8" fill="#6366f1" />
-                  <text
-                    x="650"
-                    y="290"
-                    textAnchor="middle"
-                    className="fill-slate-700 text-xs font-semibold"
-                  >
-                    Gate 5
-                  </text>
+                <circle cx="650" cy="300" r="8" fill="#6366f1" />
+                <text
+                  x="650"
+                  y="290"
+                  textAnchor="middle"
+                  className="fill-slate-700 text-xs font-semibold"
+                >
+                  Gate 5
+                </text>
 
-                  {/* Incident Markers */}
-                  {incidents.map((incident, index) => {
-                    const x = 100 + (index % 3) * 220 + Math.random() * 50;
-                    const y =
-                      150 + Math.floor(index / 3) * 200 + Math.random() * 80;
-                    const markerColor =
-                      incident.severity === "Critical"
-                        ? "#ef4444"
-                        : incident.severity === "High"
-                        ? "#f97316"
-                        : incident.severity === "Medium"
-                        ? "#eab308"
-                        : incident.status === "Resolved"
-                        ? "#22c55e"
-                        : "#3b82f6";
+                {/* Incident Markers */}
+                {incidents.map((incident, index) => {
+                  const x = 100 + (index % 3) * 220 + Math.random() * 50;
+                  const y =
+                    150 + Math.floor(index / 3) * 200 + Math.random() * 80;
+                  const markerColor =
+                    incident.severity === "Critical"
+                      ? "#ef4444"
+                      : incident.severity === "High"
+                      ? "#f97316"
+                      : incident.severity === "Medium"
+                      ? "#eab308"
+                      : incident.status === "Resolved"
+                      ? "#22c55e"
+                      : "#3b82f6";
 
-                    return (
-                      <g
-                        key={incident.id}
-                        onClick={() => handleMarkerClick(incident)}
-                        className="cursor-pointer"
-                      >
-                        {/* Pulse animation for active incidents */}
-                        {incident.status !== "Resolved" && (
-                          <circle
-                            cx={x}
-                            cy={y}
-                            r="20"
-                            fill={markerColor}
-                            opacity="0.3"
-                            className="animate-ping"
-                          />
-                        )}
-                        {/* Marker */}
+                  return (
+                    <g
+                      key={incident.id}
+                      onClick={() => handleMarkerClick(incident)}
+                      className="cursor-pointer"
+                    >
+                      {/* Pulse animation for active incidents */}
+                      {incident.status !== "Resolved" && (
                         <circle
                           cx={x}
                           cy={y}
-                          r="12"
+                          r="20"
                           fill={markerColor}
-                          stroke="white"
-                          strokeWidth="2"
+                          opacity="0.3"
+                          className="animate-ping"
                         />
-                        {/* Icon based on incident type */}
-                        {incident.type === "Fire" && (
-                          <text
-                            x={x}
-                            y={y + 4}
-                            textAnchor="middle"
-                            className="fill-white text-xs font-bold"
-                          >
-                            🔥
-                          </text>
-                        )}
-                        {incident.type === "Medical Emergency" && (
-                          <text
-                            x={x}
-                            y={y + 4}
-                            textAnchor="middle"
-                            className="fill-white text-xs font-bold"
-                          >
-                            ❤️
-                          </text>
-                        )}
-                        {incident.type === "Crowd Congestion" && (
-                          <text
-                            x={x}
-                            y={y + 4}
-                            textAnchor="middle"
-                            className="fill-white text-xs font-bold"
-                          >
-                            👥
-                          </text>
-                        )}
-                        {(incident.type === "Security Threat" ||
-                          incident.type === "Violence") && (
-                          <text
-                            x={x}
-                            y={y + 4}
-                            textAnchor="middle"
-                            className="fill-white text-xs font-bold"
-                          >
-                            🛡️
-                          </text>
-                        )}
-                      </g>
-                    );
-                  })}
-                </svg>
+                      )}
+                      {/* Marker */}
+                      <circle
+                        cx={x}
+                        cy={y}
+                        r="12"
+                        fill={markerColor}
+                        stroke="white"
+                        strokeWidth="2"
+                      />
+                      {/* Icon based on incident type */}
+                      {incident.type === "Fire" && (
+                        <text
+                          x={x}
+                          y={y + 4}
+                          textAnchor="middle"
+                          className="fill-white text-xs font-bold"
+                        >
+                          🔥
+                        </text>
+                      )}
+                      {incident.type === "Medical Emergency" && (
+                        <text
+                          x={x}
+                          y={y + 4}
+                          textAnchor="middle"
+                          className="fill-white text-xs font-bold"
+                        >
+                          ❤️
+                        </text>
+                      )}
+                      {incident.type === "Crowd Congestion" && (
+                        <text
+                          x={x}
+                          y={y + 4}
+                          textAnchor="middle"
+                          className="fill-white text-xs font-bold"
+                        >
+                          👥
+                        </text>
+                      )}
+                      {(incident.type === "Security Threat" ||
+                        incident.type === "Violence") && (
+                        <text
+                          x={x}
+                          y={y + 4}
+                          textAnchor="middle"
+                          className="fill-white text-xs font-bold"
+                        >
+                          🛡️
+                        </text>
+                      )}
+                    </g>
+                  );
+                })}
+              </svg>
 
-                {/* Map Legend */}
-                <div className="absolute bottom-4 left-4 bg-white rounded-lg shadow-lg border border-slate-200 p-3">
-                  <h4 className="text-xs font-bold text-slate-900 mb-2">
-                    Severity Levels
-                  </h4>
-                  <div className="space-y-1.5">
-                    <div className="flex items-center gap-2">
-                      <div className="w-3 h-3 rounded-full bg-red-500" />
-                      <span className="text-xs text-slate-700">Critical</span>
-                    </div>
-                    <div className="flex items-center gap-2">
-                      <div className="w-3 h-3 rounded-full bg-orange-500" />
-                      <span className="text-xs text-slate-700">High</span>
-                    </div>
-                    <div className="flex items-center gap-2">
-                      <div className="w-3 h-3 rounded-full bg-yellow-500" />
-                      <span className="text-xs text-slate-700">Medium</span>
-                    </div>
-                    <div className="flex items-center gap-2">
-                      <div className="w-3 h-3 rounded-full bg-blue-500" />
-                      <span className="text-xs text-slate-700">Low</span>
-                    </div>
-                    <div className="flex items-center gap-2">
-                      <div className="w-3 h-3 rounded-full bg-green-500" />
-                      <span className="text-xs text-slate-700">Resolved</span>
-                    </div>
+              {/* Map Legend */}
+              <div className="absolute bottom-4 left-4 bg-white rounded-lg shadow-lg border border-slate-200 p-3">
+                <h4 className="text-xs font-bold text-slate-900 mb-2">
+                  Severity Levels
+                </h4>
+                <div className="space-y-1.5">
+                  <div className="flex items-center gap-2">
+                    <div className="w-3 h-3 rounded-full bg-red-500" />
+                    <span className="text-xs text-slate-700">Critical</span>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <div className="w-3 h-3 rounded-full bg-orange-500" />
+                    <span className="text-xs text-slate-700">High</span>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <div className="w-3 h-3 rounded-full bg-yellow-500" />
+                    <span className="text-xs text-slate-700">Medium</span>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <div className="w-3 h-3 rounded-full bg-blue-500" />
+                    <span className="text-xs text-slate-700">Low</span>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <div className="w-3 h-3 rounded-full bg-green-500" />
+                    <span className="text-xs text-slate-700">Resolved</span>
                   </div>
                 </div>
               </div>
             </div>
           </div>
+        </div>
 
-          {/* RIGHT: Incident List + Actions */}
-          <div className="lg:col-span-1">
-            <div className="bg-white rounded-xl shadow-lg border border-slate-200 overflow-hidden">
-              {/* Filters */}
-              <div className="px-4 py-3 border-b border-slate-200 bg-gradient-to-r from-slate-50 to-white">
-                <div className="flex items-center gap-2 mb-3">
+        {/* 2️⃣ Incident Controls Row */}
+        <div className="mb-6">
+          <div className="bg-white rounded-xl shadow-sm border border-slate-200 p-4">
+            <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+              {/* Severity Filter */}
+              <div className="flex-1">
+                <div className="flex items-center gap-2 mb-2">
                   <Filter className="w-4 h-4 text-slate-600" />
                   <h3 className="text-sm font-bold text-slate-900">
                     Filter by Severity
                   </h3>
                 </div>
                 <div className="flex flex-wrap gap-2">
-                  {["All", "Critical", "High", "Medium", "Low"].map(
+                  {["All", "Critical", "High", "Medium", "Low", "Resolved"].map(
                     (filter) => (
                       <button
                         key={filter}
                         onClick={() => setFilterSeverity(filter)}
-                        className={`px-3 py-1 rounded-full text-xs font-semibold transition-all ${
+                        className={`px-4 py-2 rounded-lg text-sm font-semibold transition-all ${
                           filterSeverity === filter
-                            ? "bg-blue-600 text-white"
+                            ? "bg-blue-600 text-white shadow-md"
                             : "bg-slate-100 text-slate-700 hover:bg-slate-200"
                         }`}
                       >
@@ -864,44 +864,70 @@ export function AlertsIncidentCenter({ onBack }: AlertsIncidentCenterProps) {
                     )
                   )}
                 </div>
+              </div>
+
+              {/* Sort Dropdown */}
+              <div className="md:w-48">
+                <label className="text-sm font-bold text-slate-900 block mb-2">
+                  Sort By
+                </label>
+                <select className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm text-slate-700 bg-white focus:outline-none focus:ring-2 focus:ring-blue-500">
+                  <option>Priority (default)</option>
+                  <option>Latest first</option>
+                  <option>Oldest first</option>
+                </select>
+              </div>
+
+              {/* Show Resolved Toggle */}
+              <div className="md:w-48">
+                <label className="text-sm font-bold text-slate-900 block mb-2">
+                  Resolved Incidents
+                </label>
                 <button
                   onClick={() => setShowResolved(!showResolved)}
-                  className={`mt-2 w-full px-3 py-1.5 rounded-lg text-xs font-semibold transition-all ${
+                  className={`w-full px-4 py-2 rounded-lg text-sm font-semibold transition-all ${
                     showResolved
-                      ? "bg-green-100 text-green-700 border border-green-300"
+                      ? "bg-green-600 text-white shadow-md"
                       : "bg-slate-100 text-slate-700 hover:bg-slate-200"
                   }`}
                 >
-                  {showResolved ? "Hide Resolved" : "Show Resolved"}
+                  {showResolved ? "✓ Showing Resolved" : "Show Resolved"}
                 </button>
               </div>
-
-              {/* Incident List */}
-              <div className="overflow-y-auto max-h-[650px]">
-                {filteredIncidents.length === 0 && (
-                  <div className="p-8 text-center">
-                    <CheckCircle2 className="w-12 h-12 text-green-500 mx-auto mb-3" />
-                    <p className="text-slate-600">
-                      No incidents in this category
-                    </p>
-                  </div>
-                )}
-
-                {filteredIncidents.map((incident) => (
-                  <IncidentCard
-                    key={incident.id}
-                    incident={incident}
-                    onViewDetails={() => {
-                      setSelectedIncident(incident);
-                      setDrawerOpen(true);
-                    }}
-                    onQuickAction={handleQuickAction}
-                    getSeverityColor={getSeverityColor}
-                    getStatusStyle={getStatusStyle}
-                  />
-                ))}
-              </div>
             </div>
+          </div>
+        </div>
+
+        {/* 3️⃣ Incident Cards Grid */}
+        <div>
+          {filteredIncidents.length === 0 && (
+            <div className="bg-white rounded-xl shadow-sm border border-slate-200 p-12 text-center">
+              <CheckCircle2 className="w-16 h-16 text-green-500 mx-auto mb-4" />
+              <h3 className="text-xl font-bold text-slate-900 mb-2">
+                No incidents in this category
+              </h3>
+              <p className="text-slate-600">
+                {filterSeverity === "All"
+                  ? "All clear! No active incidents at this time."
+                  : `No ${filterSeverity.toLowerCase()} severity incidents found.`}
+              </p>
+            </div>
+          )}
+
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+            {filteredIncidents.map((incident) => (
+              <IncidentCard
+                key={incident.id}
+                incident={incident}
+                onViewDetails={() => {
+                  setSelectedIncident(incident);
+                  setDrawerOpen(true);
+                }}
+                onQuickAction={handleQuickAction}
+                getSeverityColor={getSeverityColor}
+                getStatusStyle={getStatusStyle}
+              />
+            ))}
           </div>
         </div>
       </div>
@@ -981,112 +1007,195 @@ function IncidentCard({
   getStatusStyle: (status: IncidentStatus) => string;
 }) {
   const [expanded, setExpanded] = useState(false);
+  const [loadingAction, setLoadingAction] = useState<string | null>(null);
   const recommendations = getAIRecommendations(incident);
   const availableActions = recommendations.filter(
     (action) => !incident.actionsTaken.includes(action)
   );
 
   const isResolved = incident.status === "Resolved";
+  const isCritical = incident.severity === "Critical";
+
+  const handleActionClick = (action: string) => {
+    setLoadingAction(action);
+    // Simulate async behavior
+    setTimeout(() => {
+      onQuickAction(incident, action);
+      setLoadingAction(null);
+    }, 800);
+  };
 
   return (
     <div
-      className={`border-b border-slate-200 p-4 hover:bg-slate-50 transition-colors ${
-        isResolved ? "opacity-60" : ""
+      className={`bg-white rounded-xl shadow-lg border-2 transition-all hover:shadow-xl ${
+        isCritical && !isResolved
+          ? "border-red-500 ring-2 ring-red-200"
+          : isResolved
+          ? "border-green-300 opacity-75"
+          : "border-slate-200"
       }`}
     >
-      {/* Card Header */}
-      <div className="flex items-start gap-3 mb-3">
-        <div
-          className={`w-3 h-3 rounded-full mt-1 ${getSeverityColor(
-            incident.severity
-          )}`}
-        />
-        <div className="flex-1">
-          <div className="flex items-start justify-between gap-2">
-            <div>
-              <h4 className="font-bold text-slate-900 text-sm">
+      {/* 🔹 Card Header */}
+      <div className="px-6 py-4 border-b border-slate-200 bg-gradient-to-r from-slate-50 to-white">
+        <div className="flex items-start justify-between gap-3 mb-3">
+          <div className="flex-1">
+            <div className="flex items-center gap-2 mb-2">
+              {/* Incident Type Icon */}
+              {incident.type === "Fire" && (
+                <Flame className="w-5 h-5 text-red-600" />
+              )}
+              {incident.type === "Medical Emergency" && (
+                <Heart className="w-5 h-5 text-red-600" />
+              )}
+              {incident.type === "Crowd Congestion" && (
+                <Users className="w-5 h-5 text-amber-600" />
+              )}
+              {(incident.type === "Security Threat" ||
+                incident.type === "Violence") && (
+                <Shield className="w-5 h-5 text-orange-600" />
+              )}
+              {incident.type === "Lost Person" && (
+                <AlertTriangle className="w-5 h-5 text-yellow-600" />
+              )}
+              
+              <h3 className="font-bold text-lg text-slate-900">
                 {incident.type}
-              </h4>
-              <p className="text-slate-600 text-xs mt-0.5 flex items-center gap-1">
-                <MapPin className="w-3 h-3" />
-                {incident.zone} {incident.gate && `• ${incident.gate}`}
-              </p>
+              </h3>
             </div>
-            <span
-              className={`text-xs px-2 py-1 rounded border ${getStatusStyle(
-                incident.status
-              )}`}
-            >
-              {incident.status}
-            </span>
+
+            {/* Zone & Gate */}
+            <div className="flex items-center gap-3 text-sm text-slate-600">
+              <div className="flex items-center gap-1">
+                <MapPin className="w-4 h-4" />
+                <span>{incident.zone}</span>
+              </div>
+              {incident.gate && (
+                <span className="px-2 py-0.5 bg-blue-100 text-blue-700 rounded text-xs font-semibold">
+                  {incident.gate}
+                </span>
+              )}
+            </div>
           </div>
 
-          <p className="text-slate-600 text-xs mt-2 flex items-center gap-1">
-            <Clock className="w-3 h-3" />
-            {new Date(incident.timestamp).toLocaleTimeString()}
-          </p>
-
           {/* Severity Badge */}
-          <div className="mt-2">
+          <div>
             <span
-              className={`inline-flex items-center gap-1 text-xs px-2 py-1 rounded font-semibold ${
+              className={`inline-flex items-center gap-1.5 text-sm px-3 py-1.5 rounded-lg font-bold shadow-sm ${
                 incident.severity === "Critical"
-                  ? "bg-red-100 text-red-700"
+                  ? "bg-red-500 text-white"
                   : incident.severity === "High"
-                  ? "bg-orange-100 text-orange-700"
+                  ? "bg-orange-500 text-white"
                   : incident.severity === "Medium"
-                  ? "bg-yellow-100 text-yellow-700"
-                  : "bg-blue-100 text-blue-700"
+                  ? "bg-yellow-500 text-white"
+                  : "bg-blue-500 text-white"
               }`}
             >
-              <AlertTriangle className="w-3 h-3" />
-              {incident.severity} Priority
+              <AlertTriangle className="w-4 h-4" />
+              {incident.severity}
             </span>
           </div>
         </div>
+
+        {/* Timestamp & Status */}
+        <div className="flex items-center justify-between gap-3">
+          <div className="flex items-center gap-1.5 text-xs text-slate-500">
+            <Clock className="w-3.5 h-3.5" />
+            <span>{new Date(incident.timestamp).toLocaleString()}</span>
+          </div>
+          <span
+            className={`text-xs px-3 py-1 rounded-full border font-semibold ${getStatusStyle(
+              incident.status
+            )}`}
+          >
+            {incident.status}
+          </span>
+        </div>
       </div>
 
-      {/* AI Recommendations */}
+      {/* 🔹 Incident Summary */}
+      <div className="px-6 py-4 border-b border-slate-200">
+        <p className="text-slate-700 text-sm leading-relaxed">
+          {incident.description}
+        </p>
+        
+        {/* AI Analysis (for critical incidents) */}
+        {isCritical && !isResolved && (
+          <div className="mt-3 p-3 bg-red-50 border border-red-200 rounded-lg">
+            <div className="flex items-start gap-2">
+              <Zap className="w-4 h-4 text-red-600 mt-0.5 flex-shrink-0" />
+              <div>
+                <h4 className="text-xs font-bold text-red-900 mb-1">
+                  AI Analysis
+                </h4>
+                <p className="text-xs text-red-700">{incident.aiAnalysis}</p>
+              </div>
+            </div>
+          </div>
+        )}
+      </div>
+
+      {/* 🔹 AI Recommended Actions */}
       {!isResolved && availableActions.length > 0 && (
-        <div className="mb-3">
-          <div className="flex items-center gap-1.5 mb-2">
-            <Zap className="w-3.5 h-3.5 text-blue-600" />
-            <h5 className="text-xs font-bold text-slate-900">
+        <div className="px-6 py-4 border-b border-slate-200 bg-blue-50/30">
+          <div className="flex items-center gap-2 mb-3">
+            <Zap className="w-4 h-4 text-blue-600" />
+            <h4 className="text-sm font-bold text-slate-900">
               AI Recommended Actions
-            </h5>
+            </h4>
+            <span className="text-xs text-slate-500">
+              ({availableActions.length} available)
+            </span>
           </div>
-          <div className="grid grid-cols-1 gap-1.5">
-            {availableActions
-              .slice(0, expanded ? undefined : 3)
-              .map((action) => (
-                <button
-                  key={action}
-                  onClick={() => onQuickAction(incident, action)}
-                  className="px-3 py-2 bg-blue-50 text-blue-700 rounded-lg border border-blue-200 hover:bg-blue-100 transition-colors text-xs font-semibold text-left flex items-center gap-2"
-                >
-                  {action.includes("Dispatch") && <Send className="w-3 h-3" />}
-                  {action.includes("Call") && <Phone className="w-3 h-3" />}
-                  {action.includes("Evacuate") && (
-                    <Navigation className="w-3 h-3" />
-                  )}
-                  {action.includes("Alert") && <Bell className="w-3 h-3" />}
-                  {action}
-                </button>
-              ))}
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+            {availableActions.slice(0, expanded ? undefined : 4).map((action) => (
+              <button
+                key={action}
+                onClick={() => handleActionClick(action)}
+                disabled={loadingAction === action}
+                className={`px-4 py-2.5 rounded-lg border-2 font-semibold text-sm text-left flex items-center gap-2 transition-all ${
+                  loadingAction === action
+                    ? "bg-blue-100 border-blue-300 text-blue-600 cursor-wait"
+                    : "bg-white border-blue-300 text-blue-700 hover:bg-blue-50 hover:border-blue-500 hover:shadow-md"
+                }`}
+              >
+                {loadingAction === action ? (
+                  <>
+                    <Activity className="w-4 h-4 animate-spin" />
+                    Processing...
+                  </>
+                ) : (
+                  <>
+                    {action.includes("Dispatch") && <Send className="w-4 h-4" />}
+                    {action.includes("Call") && <Phone className="w-4 h-4" />}
+                    {action.includes("Evacuate") && (
+                      <Navigation className="w-4 h-4" />
+                    )}
+                    {action.includes("Alert") && <Bell className="w-4 h-4" />}
+                    {action.includes("Broadcast") && <Radio className="w-4 h-4" />}
+                    {action.includes("Reroute") && (
+                      <Navigation className="w-4 h-4" />
+                    )}
+                    {action}
+                  </>
+                )}
+              </button>
+            ))}
           </div>
-          {availableActions.length > 3 && (
+
+          {availableActions.length > 4 && (
             <button
               onClick={() => setExpanded(!expanded)}
-              className="text-blue-600 text-xs font-semibold mt-2 hover:underline flex items-center gap-1"
+              className="mt-3 text-blue-600 text-sm font-semibold hover:underline flex items-center gap-1"
             >
               {expanded ? (
                 <>
-                  Show Less <ChevronUp className="w-3 h-3" />
+                  Show Less <ChevronUp className="w-4 h-4" />
                 </>
               ) : (
                 <>
-                  Show More ({availableActions.length - 3} more){" "}
-                  <ChevronDown className="w-3 h-3" />
+                  Show {availableActions.length - 4} More Actions{" "}
+                  <ChevronDown className="w-4 h-4" />
                 </>
               )}
             </button>
@@ -1094,33 +1203,37 @@ function IncidentCard({
         </div>
       )}
 
-      {/* Actions Taken */}
+      {/* 🔹 Actions Taken (Feedback) */}
       {incident.actionsTaken.length > 0 && (
-        <div className="mb-3">
-          <h5 className="text-xs font-bold text-slate-700 mb-1.5">
-            Actions Taken:
-          </h5>
-          <div className="flex flex-wrap gap-1.5">
-            {incident.actionsTaken.map((action) => (
+        <div className="px-6 py-4 border-b border-slate-200">
+          <h4 className="text-sm font-bold text-slate-900 mb-2 flex items-center gap-2">
+            <CheckCircle2 className="w-4 h-4 text-green-600" />
+            Actions Taken
+          </h4>
+          <div className="flex flex-wrap gap-2">
+            {incident.actionsTaken.map((action, idx) => (
               <span
-                key={action}
-                className="text-xs px-2 py-1 bg-green-50 text-green-700 border border-green-200 rounded"
+                key={idx}
+                className="inline-flex items-center gap-1.5 text-xs px-3 py-1.5 bg-green-100 text-green-700 border border-green-300 rounded-lg font-semibold"
               >
-                ✓ {action}
+                <CheckCircle2 className="w-3.5 h-3.5" />
+                {action}
               </span>
             ))}
           </div>
         </div>
       )}
 
-      {/* View Details Button */}
-      <button
-        onClick={onViewDetails}
-        className="w-full mt-2 px-3 py-2 bg-slate-100 text-slate-700 rounded-lg text-xs font-semibold hover:bg-slate-200 transition-colors flex items-center justify-center gap-2"
-      >
-        <Info className="w-3.5 h-3.5" />
-        View Full Details & Activity Log
-      </button>
+      {/* 🔹 Card Footer */}
+      <div className="px-6 py-4">
+        <button
+          onClick={onViewDetails}
+          className="w-full px-4 py-3 bg-slate-900 text-white rounded-lg font-semibold hover:bg-slate-800 transition-colors flex items-center justify-center gap-2 shadow-md hover:shadow-lg"
+        >
+          <Info className="w-4 h-4" />
+          View Full Details & Activity Log
+        </button>
+      </div>
     </div>
   );
 }

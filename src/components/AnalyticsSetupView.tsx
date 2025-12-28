@@ -261,6 +261,12 @@ export function AnalyticsSetupView({ onBack }: AnalyticsSetupViewProps) {
                             <input
                               type="number"
                               value={metric.threshold}
+                              onChange={(e) => {
+                                const newThreshold = parseInt(e.target.value) || 0;
+                                setMetrics(metrics.map((m: Metric) => 
+                                  m.id === metric.id ? { ...m, threshold: newThreshold } : m
+                                ));
+                              }}
                               className="w-full px-3 py-2 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
                               placeholder="Set threshold"
                             />

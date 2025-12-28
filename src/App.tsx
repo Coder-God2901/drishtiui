@@ -46,6 +46,7 @@ export default function App() {
     "home" | "event-dashboard"
   >("home");
   const [selectedEventId, setSelectedEventId] = useState<string | null>(null);
+  const [initialEventView, setInitialEventView] = useState<string>("dashboard");
 
   // Handle login navigation from landing page
   const handleLoginClick = (userType: "organizer" | "attendee") => {
@@ -110,9 +111,16 @@ export default function App() {
       </IncidentProvider>
     );
   }
+  
   // Organizer-focused handlers
-  const handleSelectEvent = (eventId: string) => {
-    setSelectedEventId(eventId);
+  const handleSelectEvent = (event: { id: string; status: string }) => {
+    setSelectedEventId(event.id);
+    // Route to live-monitoring if event is Live, otherwise to event-overview
+    if (event.status === "Live") {
+      setInitialEventView("live-monitoring");
+    } else {
+      setInitialEventView("event-overview");
+    }
     setOrganizerView("event-dashboard");
   };
 
@@ -177,6 +185,7 @@ export default function App() {
                 eventId={selectedEventId}
                 onBack={handleBackToHome}
                 onCreateEvent={handleCreateEvent}
+                initialView={initialEventView}
               />
             )}
 
