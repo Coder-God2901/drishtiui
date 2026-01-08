@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import {
   ArrowLeft,
   Activity,
@@ -18,9 +18,15 @@ import {
   Lightbulb,
   ArrowRight,
   Layers,
-  Timer
+  Timer,
+  Zap,
+  ClipboardList
 } from 'lucide-react';
 import { LeafletMap } from './LeafletMap';
+import { useCrowdForecast } from '../hooks/useCrowdForecast';
+import { Zone } from '../types/forecast';
+import { usePredictiveQueues, formatWaitTime } from '../hooks/usePredictiveQueues';
+import { QueueConfig, ZoneContext, getRiskColor } from '../services/queuePredictionService';
 
 interface HeatmapCrowdDensityProps {
   onBack: () => void;
@@ -286,6 +292,7 @@ function useHeatmapData() {
     if (!isLive) return;
 
     const interval = setInterval(() => {
+      // Batch state updates to minimize re-renders
       setLastUpdated(new Date());
       
       // Update KPIs with slight variations
@@ -333,6 +340,59 @@ export function HeatmapCrowdDensity({ onBack }: HeatmapCrowdDensityProps) {
   const [showLabels, setShowLabels] = useState(true);
   const [showBoundaries, setShowBoundaries] = useState(true);
   const [viewMode, setViewMode] = useState<'live' | 'historical'>('live');
+  const [showForecast, setShowForecast] = useState(false);
+  const [showQueuePressure, setShowQueuePressure] = useState(false);
+
+  // Queue configurations for prediction
+  const queueConfigs: QueueConfig[] = [
+    { id: 'RR-A', type: 'restroom', zoneId: 'Z1', serviceRate: 2.5, maxQueueLength: 20 },
+    { id: 'RR-B', type: 'restroom', zoneId: 'Z2', serviceRate: 2.5, maxQueueLength: 20 },
+    { id: 'RR-C', type: 'restroom', zoneId: 'Z5', serviceRate: 3.0, maxQueueLength: 15 },
+    { id: 'FS-1', type: 'foodstall', zoneId: 'Z2', serviceRate: 1.5, maxQueueLength: 30 },
+    { id: 'FS-2', type: 'foodstall', zoneId: 'Z3', serviceRate: 1.8, maxQueueLength: 25 },
+    { id: 'MER-1', type: 'merchandise', zoneId: 'Z4', serviceRate: 1.0, maxQueueLength: 40 },
+  ];
+
+  const zoneContext: ZoneContext = {
+    adjacency: [
+      { fromZone: 'Z1', toZone: 'Z2', distance: 50 },
+      { fromZone: 'Z2', toZone: 'Z3', distance: 75 },
+      { fromZone: 'Z3', toZone: 'Z4', distance: 60 },
+      { fromZone: 'Z4', toZone: 'Z5', distance: 80 },
+      { fromZone: 'Z1', toZone: 'Z5', distance: 120 },
+    ]
+  };
+
+  // Convert zone data to forecast-compatible format
+  const forecastZones: Zone[] = zones.slice(0, 8).map(zone => ({
+    id: zone.id,
+    name: zone.name,
+    currentDensity: zone.occupancy / (zone.capacity / 4), // Approximate density
+    capacity: zone.capacity,
+    occupancy: zone.occupancy,
+    area: zone.capacity / 4, // Approximate area
+    coordinates: zone.coordinates,
+    trend: zone.trend,
+  }));
+
+  // Initialize crowd forecasting
+  const { forecasts, lastUpdated: forecastUpdated, isForecasting } = useCrowdForecast({
+    zones: forecastZones,
+    context: {
+      timeToEventPeak: 30,
+      gateStates: { open: 5, closed: 1, congested: 2 },
+      weatherFactor: 0.85,
+    },
+    enabled: showForecast && isLive,
+  });
+
+  // Initialize predictive queue system
+  const { queuePredictions, highRiskQueues, lastUpdated: queueLastUpdated, isPredicting } = usePredictiveQueues({
+    queueConfigs,
+    zoneContext,
+    enabled: showQueuePressure && isLive,
+    updateInterval: 15000
+  });
 
   const getDensityColor = (density: 'high' | 'medium' | 'low') => {
     switch (density) {
@@ -368,19 +428,68 @@ export function HeatmapCrowdDensity({ onBack }: HeatmapCrowdDensityProps) {
 
   const activeZonesCount = zones.length;
 
-  // Calculate aggregate flow metrics
-  const totalEntryRate = zones.reduce((sum, z) => sum + z.entryRate, 0);
-  const totalExitRate = zones.reduce((sum, z) => sum + z.exitRate, 0);
-  const netFlow = totalEntryRate - totalExitRate;
-  const avgDwellTime = Math.round(zones.reduce((sum, z) => sum + z.avgDwellTime, 0) / zones.length);
+  // Calculate aggregate flow metrics - memoized
+  const flowMetrics = useMemo(() => {
+    const totalEntryRate = zones.reduce((sum, z) => sum + z.entryRate, 0);
+    const totalExitRate = zones.reduce((sum, z) => sum + z.exitRate, 0);
+    const netFlow = totalEntryRate - totalExitRate;
+    const avgDwellTime = Math.round(zones.reduce((sum, z) => sum + z.avgDwellTime, 0) / zones.length);
+    return { totalEntryRate, totalExitRate, netFlow, avgDwellTime };
+  }, [zones]);
 
-  // Map markers for zones
-  const zoneMarkers = zones.map(zone => ({
+  // Map markers for zones (normal mode) - memoized to prevent unnecessary recalculations
+  const zoneMarkers = useMemo(() => zones.map(zone => ({
     id: zone.id,
     position: zone.coordinates as [number, number],
     label: zone.name,
     color: zone.density === 'high' ? 'red' : zone.density === 'medium' ? 'orange' : 'green'
-  }));
+  })), [zones]);
+
+  // Queue markers for queue pressure mode - memoized to prevent unnecessary recalculations
+  const queueMarkers = useMemo(() => queuePredictions.map((prediction, index) => {
+    // Assign coordinates based on zone (with slight offset for visibility)
+    const zoneCoords: Record<string, [number, number]> = {
+      'Z1': [28.6139, 77.2090],
+      'Z2': [28.6149, 77.2100],
+      'Z3': [28.6119, 77.2080],
+      'Z4': [28.6129, 77.2110],
+      'Z5': [28.6159, 77.2095],
+      'z1': [28.6139, 77.2090],
+      'z2': [28.6149, 77.2100],
+      'z3': [28.6119, 77.2080],
+      'z4': [28.6129, 77.2110],
+      'z5': [28.6159, 77.2095],
+    };
+
+    const baseCoords = zoneCoords[prediction.zoneId] || [28.6139 + (index * 0.001), 77.2090 + (index * 0.001)];
+    
+    // Get queue type icon
+    const queueType = queueConfigs.find(c => c.id === prediction.queueId)?.type || 'queue';
+    const typeEmoji: Record<string, string> = {
+      restroom: '🚻',
+      foodstall: '🍔',
+      merchandise: '🛍️',
+      entry: '🚪',
+      exit: '🚪',
+      ticketing: '🎫',
+      security: '🛡️'
+    };
+
+    return {
+      id: prediction.queueId,
+      position: baseCoords,
+      label: `${typeEmoji[queueType] || '📍'} ${prediction.queueId}`,
+      color: prediction.spilloverRisk === 'HIGH' ? 'red' : 
+             prediction.spilloverRisk === 'MEDIUM' ? 'orange' : 'green',
+      tooltip: `${prediction.queueId}\nWait: ${Math.round(prediction.predictedWaitTime)} min\n${prediction.queueLengthEstimate} people\nRisk: ${prediction.spilloverRisk}`
+    };
+  }), [queuePredictions, queueConfigs]);
+
+  // Use queue markers when queue pressure mode is active, otherwise use zone markers - memoized
+  const activeMarkers = useMemo(() => 
+    showQueuePressure ? queueMarkers : zoneMarkers,
+    [showQueuePressure, queueMarkers, zoneMarkers]
+  );
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-slate-50 via-purple-50/30 to-pink-50/20">
@@ -561,6 +670,38 @@ export function HeatmapCrowdDensity({ onBack }: HeatmapCrowdDensityProps) {
                 <Grid3x3 className="w-4 h-4 text-white" />
                 <span className="text-xs font-medium text-white">Boundaries</span>
               </button>
+
+              {/* Toggle Forecast Overlay */}
+              <button
+                onClick={() => setShowForecast(!showForecast)}
+                className={`flex items-center gap-2 px-3 py-1.5 rounded-lg transition-all ${
+                  showForecast 
+                    ? 'bg-orange-500 hover:bg-orange-600 shadow-lg shadow-orange-500/30' 
+                    : 'bg-white/10 hover:bg-white/20'
+                }`}
+              >
+                <Zap className="w-4 h-4 text-white" />
+                <span className="text-xs font-medium text-white">AI Forecast</span>
+                {isForecasting && showForecast && (
+                  <div className="w-1.5 h-1.5 bg-white rounded-full animate-pulse" />
+                )}
+              </button>
+
+              {/* Toggle Queue Pressure Overlay */}
+              <button
+                onClick={() => setShowQueuePressure(!showQueuePressure)}
+                className={`flex items-center gap-2 px-3 py-1.5 rounded-lg transition-all ${
+                  showQueuePressure 
+                    ? 'bg-purple-500 hover:bg-purple-600 shadow-lg shadow-purple-500/30' 
+                    : 'bg-white/10 hover:bg-white/20'
+                }`}
+              >
+                <ClipboardList className="w-4 h-4 text-white" />
+                <span className="text-xs font-medium text-white">Queue Pressure</span>
+                {isPredicting && showQueuePressure && (
+                  <div className="w-1.5 h-1.5 bg-white rounded-full animate-pulse" />
+                )}
+              </button>
             </div>
           </div>
 
@@ -569,29 +710,127 @@ export function HeatmapCrowdDensity({ onBack }: HeatmapCrowdDensityProps) {
             <LeafletMap
               center={[28.6139, 77.2090]}
               zoom={15}
-              markers={zoneMarkers}
+              markers={activeMarkers}
               onMarkerClick={(zoneId: string) => setSelectedZone(zoneId)}
               height="500px"
             />
             
-            {/* Map Legend */}
+            {/* Overlay dimmer when queue mode is active */}
+            {showQueuePressure && (
+              <div className="absolute inset-0 bg-slate-900/10 pointer-events-none z-[400]" />
+            )}
+            
+            {/* Map Legend - Dynamic based on mode */}
             <div className="absolute bottom-4 left-4 bg-white/95 backdrop-blur-sm rounded-lg shadow-lg border border-slate-200 p-3 z-[1000]">
-              <h3 className="text-xs font-bold text-slate-900 mb-2">Density Legend</h3>
-              <div className="space-y-1.5">
-                <div className="flex items-center gap-2">
-                  <div className="w-4 h-4 rounded bg-red-500" />
-                  <span className="text-xs text-slate-700">High (≥75%)</span>
-                </div>
-                <div className="flex items-center gap-2">
-                  <div className="w-4 h-4 rounded bg-amber-500" />
-                  <span className="text-xs text-slate-700">Medium (40-74%)</span>
-                </div>
-                <div className="flex items-center gap-2">
-                  <div className="w-4 h-4 rounded bg-emerald-500" />
-                  <span className="text-xs text-slate-700">Low (&lt;40%)</span>
-                </div>
-              </div>
+              {!showQueuePressure ? (
+                // Normal density legend
+                <>
+                  <h3 className="text-xs font-bold text-slate-900 mb-2">Density Legend</h3>
+                  <div className="space-y-1.5">
+                    <div className="flex items-center gap-2">
+                      <div className="w-4 h-4 rounded bg-red-500" />
+                      <span className="text-xs text-slate-700">High (≥75%)</span>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <div className="w-4 h-4 rounded bg-amber-500" />
+                      <span className="text-xs text-slate-700">Medium (40-74%)</span>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <div className="w-4 h-4 rounded bg-emerald-500" />
+                      <span className="text-xs text-slate-700">Low (&lt;40%)</span>
+                    </div>
+                  </div>
+                </>
+              ) : (
+                // Queue pressure legend
+                <>
+                  <h3 className="text-xs font-bold text-slate-900 mb-2 flex items-center gap-1">
+                    <ClipboardList className="w-3 h-3" />
+                    Queue Status
+                  </h3>
+                  <div className="space-y-1.5">
+                    <div className="flex items-center gap-2">
+                      <div className="w-4 h-4 rounded bg-red-500" />
+                      <span className="text-xs text-slate-700">HIGH Risk (≥85%)</span>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <div className="w-4 h-4 rounded bg-amber-500" />
+                      <span className="text-xs text-slate-700">MEDIUM (60-85%)</span>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <div className="w-4 h-4 rounded bg-emerald-500" />
+                      <span className="text-xs text-slate-700">LOW (&lt;60%)</span>
+                    </div>
+                    <div className="mt-2 pt-2 border-t border-slate-200">
+                      <div className="flex items-center gap-1 text-xs text-slate-600">
+                        <span>🚻</span> Restroom
+                        <span className="mx-1">•</span>
+                        <span>🍔</span> Food
+                        <span className="mx-1">•</span>
+                        <span>🛍️</span> Merch
+                      </div>
+                    </div>
+                  </div>
+                </>
+              )}
             </div>
+
+            {/* Queue Pressure Info Card - Compact Summary */}
+            {showQueuePressure && queuePredictions.length > 0 && (
+              <div className="absolute top-4 right-4 bg-white/95 backdrop-blur-sm rounded-lg shadow-lg border border-purple-200 p-3 z-[1000] min-w-[200px]">
+                <div className="flex items-center gap-2 mb-2">
+                  <ClipboardList className="w-4 h-4 text-purple-600" />
+                  <h3 className="text-xs font-bold text-slate-900">Queue Monitor</h3>
+                </div>
+                
+                <div className="space-y-1.5">
+                  {/* Summary Stats */}
+                  <div className="flex items-center justify-between text-xs">
+                    <span className="text-slate-600">Total Queues:</span>
+                    <span className="font-semibold text-slate-900">{queuePredictions.length}</span>
+                  </div>
+                  
+                  {highRiskQueues.length > 0 && (
+                    <div className="flex items-center justify-between text-xs">
+                      <span className="text-slate-600">HIGH Risk:</span>
+                      <span className="font-bold text-red-600">{highRiskQueues.filter(q => q.spilloverRisk === 'HIGH').length}</span>
+                    </div>
+                  )}
+                  
+                  {queuePredictions.filter(q => q.spilloverRisk === 'MEDIUM').length > 0 && (
+                    <div className="flex items-center justify-between text-xs">
+                      <span className="text-slate-600">MEDIUM Risk:</span>
+                      <span className="font-semibold text-amber-600">{queuePredictions.filter(q => q.spilloverRisk === 'MEDIUM').length}</span>
+                    </div>
+                  )}
+                  
+                  <div className="flex items-center justify-between text-xs">
+                    <span className="text-slate-600">Normal:</span>
+                    <span className="font-semibold text-emerald-600">{queuePredictions.filter(q => q.spilloverRisk === 'LOW').length}</span>
+                  </div>
+                </div>
+                
+                {/* Status indicator */}
+                <div className="mt-3 pt-2 border-t border-slate-200">
+                  {highRiskQueues.length > 0 ? (
+                    <div className="flex items-center gap-1.5 text-xs text-red-600">
+                      <div className="w-2 h-2 bg-red-600 rounded-full animate-pulse" />
+                      <span className="font-medium">Action Required</span>
+                    </div>
+                  ) : (
+                    <div className="flex items-center gap-1.5 text-xs text-emerald-600">
+                      <CheckCircle2 className="w-3 h-3" />
+                      <span className="font-medium">All Normal</span>
+                    </div>
+                  )}
+                </div>
+                
+                {/* Help text */}
+                <p className="mt-2 text-xs text-slate-500 italic">
+                  Hover over markers for details
+                </p>
+              </div>
+            )}
           </div>
         </div>
 
@@ -664,6 +903,114 @@ export function HeatmapCrowdDensity({ onBack }: HeatmapCrowdDensityProps) {
               );
             })}
           </div>
+
+          {/* AI Forecast Overlay Panel */}
+          {showForecast && forecasts && (
+            <div className="border-t-2 border-orange-200 bg-gradient-to-br from-orange-50/50 to-red-50/30 p-6">
+              <div className="flex items-center gap-2 mb-4">
+                <Zap className="w-5 h-5 text-orange-600" />
+                <h3 className="text-lg font-bold text-slate-900">AI Crowd Forecasts</h3>
+                <span className="bg-orange-100 text-orange-700 text-xs font-bold px-2 py-0.5 rounded-full">
+                  PREDICTIVE
+                </span>
+                {isForecasting && (
+                  <div className="w-2 h-2 bg-orange-500 rounded-full animate-pulse ml-auto" />
+                )}
+              </div>
+
+              <div className="grid grid-cols-3 gap-4">
+                {forecasts.forecasts.slice(0, 6).map(zoneForecast => {
+                  const next15Min = zoneForecast.predictions.find(p => p.timeHorizon === 15);
+                  if (!next15Min) return null;
+
+                  return (
+                    <div
+                      key={zoneForecast.zoneId}
+                      className={`bg-white/80 backdrop-blur-sm rounded-lg border-2 p-3 transition-all ${
+                        next15Min.riskLevel === 'CRITICAL' ? 'border-red-500 shadow-lg shadow-red-200' :
+                        next15Min.riskLevel === 'HIGH' ? 'border-orange-500' :
+                        next15Min.riskLevel === 'MEDIUM' ? 'border-amber-400' :
+                        'border-emerald-400'
+                      }`}
+                    >
+                      <div className="flex items-start justify-between mb-2">
+                        <div>
+                          <h4 className="font-bold text-sm text-slate-900">{zoneForecast.zoneName}</h4>
+                          <span className={`text-[10px] px-2 py-0.5 rounded-full font-bold mt-1 inline-block ${
+                            next15Min.riskLevel === 'CRITICAL' ? 'bg-red-100 text-red-700' :
+                            next15Min.riskLevel === 'HIGH' ? 'bg-orange-100 text-orange-700' :
+                            next15Min.riskLevel === 'MEDIUM' ? 'bg-amber-100 text-amber-700' :
+                            'bg-emerald-100 text-emerald-700'
+                          }`}>
+                            {next15Min.riskLevel}
+                          </span>
+                        </div>
+                        <div className="text-right">
+                          <div className="text-[10px] text-slate-500">in 15 min</div>
+                          <div className="text-lg font-bold text-slate-900">
+                            {next15Min.predictedDensity.toFixed(1)}
+                            <span className="text-xs text-slate-500 ml-1">ppl/m²</span>
+                          </div>
+                        </div>
+                      </div>
+
+                      <div className="space-y-1.5">
+                        <div className="flex items-center justify-between text-xs">
+                          <span className="text-slate-600">Current</span>
+                          <span className="font-semibold text-slate-900">
+                            {zoneForecast.currentDensity.toFixed(1)} ppl/m²
+                          </span>
+                        </div>
+
+                        <div className="flex items-center justify-between text-xs">
+                          <span className="text-slate-600">Trend</span>
+                          <span className={`font-semibold ${
+                            next15Min.trendDirection === 'increasing' ? 'text-red-600' :
+                            next15Min.trendDirection === 'decreasing' ? 'text-emerald-600' :
+                            'text-slate-600'
+                          }`}>
+                            {next15Min.trendDirection === 'increasing' ? '↑' : 
+                             next15Min.trendDirection === 'decreasing' ? '↓' : '→'} 
+                            {next15Min.trendDirection}
+                          </span>
+                        </div>
+
+                        <div className="flex items-center justify-between text-xs">
+                          <span className="text-slate-600">Confidence</span>
+                          <div className="flex items-center gap-1">
+                            <div className="w-16 bg-slate-200 rounded-full h-1.5 overflow-hidden">
+                              <div
+                                className="h-full bg-blue-500"
+                                style={{ width: `${next15Min.confidenceScore}%` }}
+                              />
+                            </div>
+                            <span className="font-semibold text-slate-900 text-[10px]">
+                              {next15Min.confidenceScore}%
+                            </span>
+                          </div>
+                        </div>
+
+                        {next15Min.thresholdCrossing?.willCross && (
+                          <div className="flex items-center gap-1 bg-red-50 border border-red-200 rounded px-2 py-1 mt-2">
+                            <AlertTriangle className="w-3 h-3 text-red-600 flex-shrink-0" />
+                            <span className="text-[10px] text-red-700 font-medium">
+                              Crosses threshold in ~{next15Min.thresholdCrossing.estimatedTime} min
+                            </span>
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+
+              {forecastUpdated && (
+                <p className="text-xs text-slate-500 mt-4 text-right">
+                  Forecast updated {forecastUpdated.toLocaleTimeString()}
+                </p>
+              )}
+            </div>
+          )}
         </div>
 
         {/* Crowd Flow Analytics + AI Insights Grid */}
@@ -682,12 +1029,12 @@ export function HeatmapCrowdDensity({ onBack }: HeatmapCrowdDensityProps) {
               <div className="space-y-2">
                 <div className="flex items-center justify-between">
                   <span className="text-sm text-slate-600 font-medium">Entry Rate</span>
-                  <span className="text-lg font-bold text-emerald-600">+{totalEntryRate} /min</span>
+                  <span className="text-lg font-bold text-emerald-600">+{flowMetrics.totalEntryRate} /min</span>
                 </div>
                 <div className="w-full bg-slate-200 rounded-full h-2 overflow-hidden">
                   <div
                     className="h-full bg-emerald-500 transition-all"
-                    style={{ width: `${Math.min(100, (totalEntryRate / 300) * 100)}%` }}
+                    style={{ width: `${Math.min(100, (flowMetrics.totalEntryRate / 300) * 100)}%` }}
                   />
                 </div>
               </div>
@@ -696,12 +1043,12 @@ export function HeatmapCrowdDensity({ onBack }: HeatmapCrowdDensityProps) {
               <div className="space-y-2">
                 <div className="flex items-center justify-between">
                   <span className="text-sm text-slate-600 font-medium">Exit Rate</span>
-                  <span className="text-lg font-bold text-red-600">-{totalExitRate} /min</span>
+                  <span className="text-lg font-bold text-red-600">-{flowMetrics.totalExitRate} /min</span>
                 </div>
                 <div className="w-full bg-slate-200 rounded-full h-2 overflow-hidden">
                   <div
                     className="h-full bg-red-500 transition-all"
-                    style={{ width: `${Math.min(100, (totalExitRate / 300) * 100)}%` }}
+                    style={{ width: `${Math.min(100, (flowMetrics.totalExitRate / 300) * 100)}%` }}
                   />
                 </div>
               </div>
@@ -710,14 +1057,14 @@ export function HeatmapCrowdDensity({ onBack }: HeatmapCrowdDensityProps) {
               <div className="space-y-2">
                 <div className="flex items-center justify-between">
                   <span className="text-sm text-slate-600 font-medium">Net Flow</span>
-                  <span className={`text-lg font-bold ${netFlow > 0 ? 'text-blue-600' : 'text-orange-600'}`}>
-                    {netFlow > 0 ? '+' : ''}{netFlow} /min
+                  <span className={`text-lg font-bold ${flowMetrics.netFlow > 0 ? 'text-blue-600' : 'text-orange-600'}`}>
+                    {flowMetrics.netFlow > 0 ? '+' : ''}{flowMetrics.netFlow} /min
                   </span>
                 </div>
                 <div className="w-full bg-slate-200 rounded-full h-2 overflow-hidden">
                   <div
-                    className={`h-full transition-all ${netFlow > 0 ? 'bg-blue-500' : 'bg-orange-500'}`}
-                    style={{ width: `${Math.min(100, Math.abs((netFlow / 150) * 100))}%` }}
+                    className={`h-full transition-all ${flowMetrics.netFlow > 0 ? 'bg-blue-500' : 'bg-orange-500'}`}
+                    style={{ width: `${Math.min(100, Math.abs((flowMetrics.netFlow / 150) * 100))}%` }}
                   />
                 </div>
               </div>
@@ -726,12 +1073,12 @@ export function HeatmapCrowdDensity({ onBack }: HeatmapCrowdDensityProps) {
               <div className="space-y-2">
                 <div className="flex items-center justify-between">
                   <span className="text-sm text-slate-600 font-medium">Avg Dwell Time</span>
-                  <span className="text-lg font-bold text-purple-600">{avgDwellTime} min</span>
+                  <span className="text-lg font-bold text-purple-600">{flowMetrics.avgDwellTime} min</span>
                 </div>
                 <div className="w-full bg-slate-200 rounded-full h-2 overflow-hidden">
                   <div
                     className="h-full bg-purple-500 transition-all"
-                    style={{ width: `${Math.min(100, (avgDwellTime / 60) * 100)}%` }}
+                    style={{ width: `${Math.min(100, (flowMetrics.avgDwellTime / 60) * 100)}%` }}
                   />
                 </div>
               </div>

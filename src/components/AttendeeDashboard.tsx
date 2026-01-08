@@ -21,6 +21,8 @@ import {
   Zap,
   Wifi,
   Radio,
+  Route,
+  Shield,
 } from "lucide-react";
 import { SmartSafetyMapSystem } from "./SmartSafetyMapSystem";
 import { AccessibleNavigationMap } from "./AccessibleNavigationMap";
@@ -30,20 +32,25 @@ import { AccessibleNavigationSystem } from "./AccessibleNavigationSystem";
 import { FindAndHelpSystem, Tab } from "./FindAndHelpSystem";
 import { MedicalAssistanceSystem } from "./MedicalAssistanceSystem";
 import { AttendeeEventHub } from "./AttendeeEventHub";
+import { QueueSuggestions } from "./QueueSuggestions";
 import {
   mockBackend,
   LiveMetrics,
   Notification as BackendNotification,
 } from "../services/mockBackend";
+import { usePredictiveQueues } from "../hooks/usePredictiveQueues";
+import { QueueConfig, ZoneContext } from "../services/queuePredictionService";
 
 interface AttendeeDashboardProps {
   onSwitchToOrganizer: () => void;
   onLogout: () => void;
+  onNavigateToSafeRoute?: () => void;
 }
 
 export function AttendeeDashboard({
   onSwitchToOrganizer,
   onLogout,
+  onNavigateToSafeRoute,
 }: AttendeeDashboardProps) {
   const [showNavigation, setShowNavigation] = useState(false);
   const [showAccessibleNav, setShowAccessibleNav] = useState(false);
@@ -62,6 +69,32 @@ export function AttendeeDashboard({
   >([]);
   const [isLiveConnected, setIsLiveConnected] = useState(false);
   const [lastUpdateTime, setLastUpdateTime] = useState<Date>(new Date());
+
+  // Queue Predictions for attendees
+  const queueConfigs: QueueConfig[] = [
+    { id: 'RR-A', type: 'restroom', zoneId: 'z1', serviceRate: 2.5, maxQueueLength: 20 },
+    { id: 'RR-B', type: 'restroom', zoneId: 'z2', serviceRate: 2.5, maxQueueLength: 20 },
+    { id: 'RR-C', type: 'restroom', zoneId: 'z5', serviceRate: 3.0, maxQueueLength: 15 },
+    { id: 'FS-1', type: 'foodstall', zoneId: 'z2', serviceRate: 1.5, maxQueueLength: 30 },
+    { id: 'FS-2', type: 'foodstall', zoneId: 'z3', serviceRate: 1.8, maxQueueLength: 25 },
+    { id: 'MER-1', type: 'merchandise', zoneId: 'z4', serviceRate: 1.0, maxQueueLength: 40 },
+  ];
+
+  const queueZoneContext: ZoneContext = {
+    adjacency: [
+      { fromZone: 'z1', toZone: 'z2', distance: 50 },
+      { fromZone: 'z2', toZone: 'z3', distance: 75 },
+      { fromZone: 'z3', toZone: 'z4', distance: 60 },
+      { fromZone: 'z4', toZone: 'z5', distance: 80 },
+    ]
+  };
+
+  const { queuePredictions } = usePredictiveQueues({
+    queueConfigs,
+    zoneContext: queueZoneContext,
+    enabled: true,
+    updateInterval: 15000
+  });
 
   // Subscribe to real-time updates
   useEffect(() => {
@@ -530,7 +563,16 @@ export function AttendeeDashboard({
               ))}
             </div>
           </div>
-
+          {/* Queue Suggestions */}
+          {queuePredictions.length > 0 && (
+            <div>
+              <h3 className="text-slate-900 mb-4 flex items-center gap-2">
+                <Clock className="w-5 h-5 text-blue-600" />
+                Smart Queue Tips
+              </h3>
+              <QueueSuggestions queuePredictions={queuePredictions} />
+            </div>
+          )}
           {/* Flow Metrics */}
           <div className="bg-white rounded-xl shadow-sm border border-slate-200 p-6">
             <h3 className="text-slate-900 mb-6 flex items-center gap-2">
@@ -620,6 +662,35 @@ export function AttendeeDashboard({
                 </p>
                 <button className="group/btn flex items-center gap-2 text-white hover:gap-3 transition-all duration-200">
                   <span className="text-lg">Get Help Now</span>
+                  <ChevronRight className="w-5 h-5 group-hover/btn:translate-x-1 transition-transform" />
+                </button>
+              </div>
+
+              {/* Safe Route Navigation - NEW FEATURE */}
+              <div
+                onClick={() => onNavigateToSafeRoute?.()}
+                className="group bg-gradient-to-br from-blue-500 to-cyan-600 rounded-2xl p-8 text-white shadow-lg hover:shadow-xl transition-all duration-200 hover:-translate-y-1 cursor-pointer"
+              >
+                <div className="flex items-start justify-between mb-6">
+                  <div className="w-16 h-16 bg-white/20 backdrop-blur-sm rounded-xl flex items-center justify-center">
+                    <Route className="w-8 h-8" />
+                  </div>
+                  <div className="flex flex-col gap-2">
+                    <div className="px-3 py-1 bg-white/20 backdrop-blur-sm rounded-full text-sm">
+                      Recommended
+                    </div>
+                    <div className="flex items-center gap-1 bg-emerald-500/80 px-2 py-1 rounded-full text-xs">
+                      <Shield className="w-3 h-3" />
+                      <span>Optimized</span>
+                    </div>
+                  </div>
+                </div>
+                <h2 className="text-2xl mb-2">Safe Route Guidance</h2>
+                <p className="text-blue-100 mb-6">
+                  Navigate to your destination with helpful path recommendations
+                </p>
+                <button className="group/btn flex items-center gap-2 text-white hover:gap-3 transition-all duration-200">
+                  <span className="text-lg">Find Best Path</span>
                   <ChevronRight className="w-5 h-5 group-hover/btn:translate-x-1 transition-transform" />
                 </button>
               </div>
@@ -846,6 +917,7 @@ export function AttendeeDashboard({
           <p className="text-lg font-bold">SOS Help</p>
         </div>
       </button>
+
     </div>
   );
 }

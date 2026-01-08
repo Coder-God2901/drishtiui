@@ -26,7 +26,11 @@ interface LeafletMapProps {
     position: [number, number];
     label: string;
     color?: string;
+    tooltip?: string;
   }>;
+  polyline?: Array<[number, number]>; // Route line coordinates
+  polylineColor?: string;
+  polylineWeight?: number;
   onMarkerClick?: (markerId: string) => void;
   className?: string;
   style?: React.CSSProperties;
@@ -37,15 +41,22 @@ export function LeafletMap({
   zoom = 13,
   height = "100%",
   markers = [],
+  polyline = [],
+  polylineColor = "#3b82f6",
+  polylineWeight = 4,
   onMarkerClick,
   className,
   style: customStyle,
 }: LeafletMapProps) {
   const mapRef = useRef<HTMLDivElement>(null);
   const mapInstanceRef = useRef<L.Map | null>(null);
+  const markersLayerRef = useRef<L.LayerGroup | null>(null);
+  const polylineRef = useRef<L.Polyline | null>(null);
+  const isInitializedRef = useRef(false);
 
+  // Initialize map once (only when container or center/zoom changes)
   useEffect(() => {
-    if (!mapRef.current || mapInstanceRef.current) return;
+    if (!mapRef.current || isInitializedRef.current) return;
 
     // Initialize map
     const map = L.map(mapRef.current, {
@@ -56,6 +67,7 @@ export function LeafletMap({
     });
 
     mapInstanceRef.current = map;
+    isInitializedRef.current = true;
 
     // Add Google-style tile layer (using OpenStreetMap)
     L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
@@ -63,9 +75,72 @@ export function LeafletMap({
       maxZoom: 19,
     }).addTo(map);
 
-    // Add markers
-    markers.forEach((marker) => {
-      const color = marker.color || "blue";
+    // Create a layer group for markers
+    const markersLayer = L.layerGroup().addTo(map);
+    markersLayerRef.current = markersLayer;
+
+    // Add animation styles
+    const style = document.createElement("style");
+    style.textContent = `
+      @keyframes bounce {
+        0%, 100% { transform: translateY(0); }
+        50% { transform: translateY(-15px); }
+      }
+      @keyframes pulse {
+        0%, 100% { box-shadow: 0 8px 20px rgba(0,0,0,0.4), 0 0 20px rgba(59, 130, 246, 0.6); }
+        50% { box-shadow: 0 8px 25px rgba(0,0,0,0.5), 0 0 30px rgba(59, 130, 246, 0.9); }
+      }
+      .custom-marker {
+        background: transparent;
+        border: none;
+        z-index: 1000 !important;
+      }
+      .leaflet-container {
+        font-family: system-ui, -apple-system, sans-serif;
+        z-index: 0;
+      }
+      .leaflet-popup-content-wrapper {
+        border-radius: 12px;
+        box-shadow: 0 10px 30px rgba(0,0,0,0.3);
+      }
+      .leaflet-popup-tip {
+        display: none;
+      }
+    `;
+    document.head.appendChild(style);
+
+    // Cleanup
+    return () => {
+      if (mapInstanceRef.current) {
+        mapInstanceRef.current.off(); // Remove all event listeners
+        mapInstanceRef.current.remove();
+        mapInstanceRef.current = null;
+      }
+      markersLayerRef.current = null;
+      isInitializedRef.current = false;
+      if (style.parentNode) {
+        document.head.removeChild(style);
+      }
+    };
+  }, []); // Only initialize once
+
+  // Update markers separately (without recreating the map)
+  useEffect(() => {
+    if (!isInitializedRef.current || !mapInstanceRef.current || !markersLayerRef.current) return;
+
+    const markersLayer = markersLayerRef.current;
+
+    // Use requestAnimationFrame to avoid conflicting with user interactions
+    const timeoutId = setTimeout(() => {
+      if (!markersLayerRef.current || !isInitializedRef.current) return;
+      
+      // Clear existing markers
+      markersLayer.clearLayers();
+
+      // Add new markers
+      markers.forEach((marker) => {
+        if (!markersLayerRef.current) return;
+        const color = marker.color || "blue";
 
       // Create custom colored marker icon with enhanced styling
       const customIcon = L.divIcon({
@@ -156,9 +231,12 @@ export function LeafletMap({
         iconAnchor: [20, 20],
       });
 
-      const markerInstance = L.marker(marker.position, { icon: customIcon }).addTo(map).bindPopup(`
+      const markerInstance = L.marker(marker.position, { icon: customIcon })
+        .addTo(markersLayer)
+        .bindPopup(`
           <div style="padding: 8px; text-align: center;">
             <strong style="font-size: 14px; color: #1e293b;">${marker.label}</strong>
+            ${marker.tooltip ? `<div style="margin-top: 6px; padding-top: 6px; border-top: 1px solid #e2e8f0; font-size: 12px; color: #64748b; white-space: pre-line;">${marker.tooltip}</div>` : ''}
           </div>
         `);
 
@@ -168,44 +246,70 @@ export function LeafletMap({
         });
       }
     });
+    }, 100); // Small delay to avoid conflicts with user interactions
 
-    // Add animation styles
-    const style = document.createElement("style");
-    style.textContent = `
-      @keyframes bounce {
-        0%, 100% { transform: translateY(0); }
-        50% { transform: translateY(-15px); }
-      }
-      @keyframes pulse {
-        0%, 100% { box-shadow: 0 8px 20px rgba(0,0,0,0.4), 0 0 20px rgba(59, 130, 246, 0.6); }
-        50% { box-shadow: 0 8px 25px rgba(0,0,0,0.5), 0 0 30px rgba(59, 130, 246, 0.9); }
-      }
-      .custom-marker {
-        background: transparent;
-        border: none;
-        z-index: 1000 !important;
-      }
-      .leaflet-container {
-        font-family: system-ui, -apple-system, sans-serif;
-        z-index: 0;
-      }
-      .leaflet-popup-content-wrapper {
-        border-radius: 12px;
-        box-shadow: 0 10px 30px rgba(0,0,0,0.3);
-      }
-      .leaflet-popup-tip {
-        display: none;
-      }
-    `;
-    document.head.appendChild(style);
-
-    // Cleanup
     return () => {
-      map.remove();
-      mapInstanceRef.current = null;
-      document.head.removeChild(style);
+      clearTimeout(timeoutId);
     };
-  }, [center, zoom, markers]);
+  }, [markers, onMarkerClick]); // Update markers when they change
+
+  // Update polyline (route line) when it changes
+  useEffect(() => {
+    const map = mapInstanceRef.current;
+    if (!map || polyline.length === 0) {
+      // Remove polyline if no coordinates
+      if (polylineRef.current) {
+        map?.removeLayer(polylineRef.current);
+        polylineRef.current = null;
+      }
+      return;
+    }
+
+    // Remove old polyline
+    if (polylineRef.current) {
+      map.removeLayer(polylineRef.current);
+    }
+
+    // Add new polyline with Google Maps style
+    const routeLine = L.polyline(polyline, {
+      color: polylineColor,
+      weight: polylineWeight,
+      opacity: 0.8,
+      smoothFactor: 1,
+      lineJoin: 'round',
+      lineCap: 'round',
+    }).addTo(map);
+
+    // Add animated dash effect for the route
+    const animatedLine = L.polyline(polyline, {
+      color: '#ffffff',
+      weight: polylineWeight - 1,
+      opacity: 0.6,
+      dashArray: '10, 10',
+      dashOffset: '0',
+      smoothFactor: 1,
+      lineJoin: 'round',
+      lineCap: 'round',
+    }).addTo(map);
+
+    // Animate the dash
+    let offset = 0;
+    const animate = () => {
+      offset -= 0.5;
+      if (offset < -20) offset = 0;
+      animatedLine.setStyle({ dashOffset: String(offset) });
+      requestAnimationFrame(animate);
+    };
+    animate();
+
+    polylineRef.current = routeLine;
+
+    // Fit map bounds to show entire route
+    if (polyline.length > 1) {
+      const bounds = L.latLngBounds(polyline);
+      map.fitBounds(bounds, { padding: [50, 50] });
+    }
+  }, [polyline, polylineColor, polylineWeight]);
 
   return (
     <div

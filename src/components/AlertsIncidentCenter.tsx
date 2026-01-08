@@ -22,8 +22,13 @@ import {
   Info,
   ChevronDown,
   ChevronUp,
+  Timer,
 } from "lucide-react";
 import { IncidentDrawer } from "./IncidentDrawer";
+import { useCrowdForecast } from '../hooks/useCrowdForecast';
+import { usePredictiveAlerts } from '../hooks/usePredictiveAlerts';
+import { Zone } from '../types/forecast';
+import { PredictiveAlert } from '../types/alerts';
 
 // Incident Types
 type IncidentType =
@@ -369,6 +374,65 @@ export function AlertsIncidentCenter({ onBack }: AlertsIncidentCenterProps) {
     incident: Incident;
     action: string;
   } | null>(null);
+  const [activeView, setActiveView] = useState<'incidents' | 'predictive'>('incidents');
+
+  // Crowd forecasting (mock zones for predictive alerts)
+  const mockZones: Zone[] = [
+    { id: 'z1', name: 'Main Stage', currentDensity: 4.2, capacity: 5000, area: 1200, occupancy: 5040 },
+    { id: 'z2', name: 'Food Court', currentDensity: 3.8, capacity: 2000, area: 500, occupancy: 1900 },
+    { id: 'z3', name: 'Entrance Gate A', currentDensity: 3.2, capacity: 1200, area: 300, occupancy: 960 },
+    { id: 'z4', name: 'Exhibition Hall', currentDensity: 2.1, capacity: 1500, area: 700, occupancy: 1470 },
+  ];
+
+  const { forecasts } = useCrowdForecast({
+    zones: mockZones,
+    context: {
+      timeToEventPeak: 30,
+      gateStates: { open: 5, closed: 1, congested: 2 },
+      weatherFactor: 0.85,
+    },
+    enabled: true,
+  });
+
+  const {
+    activePredictiveAlerts,
+    historicalAlerts,
+    acknowledgeAlert,
+    escalateAlert,
+    downgradeAlert,
+    resolveAlert,
+    convertToIncident: convertAlertToIncident,
+    alertStatistics,
+  } = usePredictiveAlerts({
+    forecasts,
+    enabled: true,
+    onIncidentCreated: (incidentId, alert) => {
+      // Create a new incident from the alert
+      const newIncident: Incident = {
+        id: incidentId,
+        type: 'Crowd Congestion',
+        severity: alert.severity === 'CRITICAL' ? 'Critical' : alert.severity === 'HIGH' ? 'High' : 'Medium',
+        zone: alert.zoneName,
+        location: { lat: 28.6139, lng: 77.209 },
+        timestamp: new Date(),
+        status: 'New',
+        description: `Predicted crowd congestion converted from AI alert. Expected density: ${alert.predictedDensity.toFixed(1)} ppl/m²`,
+        aiAnalysis: `AI-predicted incident with ${alert.confidenceScore}% confidence. ${alert.potentialOutcome}`,
+        prediction: `${alert.confidenceScore}% confidence - ${alert.recommendedAction}`,
+        actionsTaken: [],
+        activityLog: [
+          {
+            id: 'log-1',
+            timestamp: new Date(),
+            action: 'Converted from predictive alert',
+            performedBy: 'DrishtiX AI',
+          },
+        ],
+        color: 'orange',
+      };
+      setIncidents(prev => [newIncident, ...prev]);
+    },
+  });
 
   // Sort incidents by severity
   const sortedIncidents = [...incidents].sort((a, b) => {
@@ -835,6 +899,46 @@ export function AlertsIncidentCenter({ onBack }: AlertsIncidentCenterProps) {
           </div>
         </div>
 
+        {/* View Switcher: Incidents vs Predictive Alerts */}
+        <div className="mb-6">
+          <div className="bg-white rounded-xl shadow-sm border border-slate-200 p-2">
+            <div className="flex items-center gap-2">
+              <button
+                onClick={() => setActiveView('incidents')}
+                className={`flex-1 px-4 py-3 rounded-lg text-sm font-semibold transition-all flex items-center justify-center gap-2 ${
+                  activeView === 'incidents'
+                    ? 'bg-red-500 text-white shadow-md'
+                    : 'bg-slate-50 text-slate-700 hover:bg-slate-100'
+                }`}
+              >
+                <AlertTriangle className="w-4 h-4" />
+                Active Incidents
+                <span className={`px-2 py-0.5 rounded-full text-xs font-bold ${
+                  activeView === 'incidents' ? 'bg-white/20' : 'bg-slate-200'
+                }`}>
+                  {activeIncidents.length}
+                </span>
+              </button>
+              <button
+                onClick={() => setActiveView('predictive')}
+                className={`flex-1 px-4 py-3 rounded-lg text-sm font-semibold transition-all flex items-center justify-center gap-2 ${
+                  activeView === 'predictive'
+                    ? 'bg-orange-500 text-white shadow-md'
+                    : 'bg-slate-50 text-slate-700 hover:bg-slate-100'
+                }`}
+              >
+                <Zap className="w-4 h-4" />
+                Predictive Alerts
+                <span className={`px-2 py-0.5 rounded-full text-xs font-bold ${
+                  activeView === 'predictive' ? 'bg-white/20' : 'bg-slate-200'
+                }`}>
+                  {activePredictiveAlerts.length}
+                </span>
+              </button>
+            </div>
+          </div>
+        </div>
+
         {/* 2️⃣ Incident Controls Row */}
         <div className="mb-6">
           <div className="bg-white rounded-xl shadow-sm border border-slate-200 p-4">
@@ -898,38 +1002,267 @@ export function AlertsIncidentCenter({ onBack }: AlertsIncidentCenterProps) {
           </div>
         </div>
 
-        {/* 3️⃣ Incident Cards Grid */}
-        <div>
-          {filteredIncidents.length === 0 && (
-            <div className="bg-white rounded-xl shadow-sm border border-slate-200 p-12 text-center">
-              <CheckCircle2 className="w-16 h-16 text-green-500 mx-auto mb-4" />
-              <h3 className="text-xl font-bold text-slate-900 mb-2">
-                No incidents in this category
-              </h3>
-              <p className="text-slate-600">
-                {filterSeverity === "All"
-                  ? "All clear! No active incidents at this time."
-                  : `No ${filterSeverity.toLowerCase()} severity incidents found.`}
-              </p>
-            </div>
-          )}
+        {/* Conditional View: Incidents or Predictive Alerts */}
+        {activeView === 'incidents' ? (
+          <>
+            {/* 3️⃣ Incident Cards Grid */}
+            <div>
+              {filteredIncidents.length === 0 && (
+                <div className="bg-white rounded-xl shadow-sm border border-slate-200 p-12 text-center">
+                  <CheckCircle2 className="w-16 h-16 text-green-500 mx-auto mb-4" />
+                  <h3 className="text-xl font-bold text-slate-900 mb-2">
+                    No incidents in this category
+                  </h3>
+                  <p className="text-slate-600">
+                    {filterSeverity === "All"
+                      ? "All clear! No active incidents at this time."
+                      : `No ${filterSeverity.toLowerCase()} severity incidents found.`}
+                  </p>
+                </div>
+              )}
 
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-            {filteredIncidents.map((incident) => (
-              <IncidentCard
-                key={incident.id}
-                incident={incident}
-                onViewDetails={() => {
-                  setSelectedIncident(incident);
-                  setDrawerOpen(true);
-                }}
-                onQuickAction={handleQuickAction}
-                getSeverityColor={getSeverityColor}
-                getStatusStyle={getStatusStyle}
-              />
-            ))}
-          </div>
-        </div>
+              <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                {filteredIncidents.map((incident) => (
+                  <IncidentCard
+                    key={incident.id}
+                    incident={incident}
+                    onViewDetails={() => {
+                      setSelectedIncident(incident);
+                      setDrawerOpen(true);
+                    }}
+                    onQuickAction={handleQuickAction}
+                    getSeverityColor={getSeverityColor}
+                    getStatusStyle={getStatusStyle}
+                  />
+                ))}
+              </div>
+            </div>
+          </>
+        ) : (
+          <>
+            {/* 🔮 Predictive Alerts Section */}
+            <div className="space-y-6">
+              {/* Alert Statistics */}
+              <div className="grid grid-cols-4 gap-4">
+                <div className="bg-white rounded-xl shadow-sm border-2 border-orange-200 p-4">
+                  <div className="flex items-center gap-2 mb-2">
+                    <Zap className="w-5 h-5 text-orange-600" />
+                    <span className="text-sm font-semibold text-slate-700">Active</span>
+                  </div>
+                  <p className="text-3xl font-bold text-orange-600">{alertStatistics.active}</p>
+                </div>
+                <div className="bg-white rounded-xl shadow-sm border-2 border-blue-200 p-4">
+                  <div className="flex items-center gap-2 mb-2">
+                    <CheckCircle2 className="w-5 h-5 text-blue-600" />
+                    <span className="text-sm font-semibold text-slate-700">Acknowledged</span>
+                  </div>
+                  <p className="text-3xl font-bold text-blue-600">{alertStatistics.acknowledged}</p>
+                </div>
+                <div className="bg-white rounded-xl shadow-sm border-2 border-purple-200 p-4">
+                  <div className="flex items-center gap-2 mb-2">
+                    <TrendingUp className="w-5 h-5 text-purple-600" />
+                    <span className="text-sm font-semibold text-slate-700">Escalated</span>
+                  </div>
+                  <p className="text-3xl font-bold text-purple-600">{alertStatistics.escalated}</p>
+                </div>
+                <div className="bg-white rounded-xl shadow-sm border-2 border-green-200 p-4">
+                  <div className="flex items-center gap-2 mb-2">
+                    <AlertCircle className="w-5 h-5 text-green-600" />
+                    <span className="text-sm font-semibold text-slate-700">Converted</span>
+                  </div>
+                  <p className="text-3xl font-bold text-green-600">{alertStatistics.converted}</p>
+                </div>
+              </div>
+
+              {/* Info Banner */}
+              <div className="bg-gradient-to-r from-amber-50 to-orange-50 rounded-xl border-2 border-orange-300 p-4">
+                <div className="flex items-start gap-3">
+                  <Info className="w-5 h-5 text-orange-600 flex-shrink-0 mt-0.5" />
+                  <div>
+                    <h3 className="text-sm font-bold text-slate-900 mb-1">About Predictive Alerts</h3>
+                    <p className="text-sm text-slate-700">
+                      These AI-generated alerts predict potential safety issues BEFORE they occur. They are advisory in nature and require human judgment. 
+                      You can acknowledge alerts to track them, or convert critical alerts into actual incidents for immediate response.
+                    </p>
+                  </div>
+                </div>
+              </div>
+
+              {/* Predictive Alerts Grid */}
+              {activePredictiveAlerts.length === 0 ? (
+                <div className="bg-white rounded-xl shadow-sm border border-slate-200 p-12 text-center">
+                  <CheckCircle2 className="w-16 h-16 text-green-500 mx-auto mb-4" />
+                  <h3 className="text-xl font-bold text-slate-900 mb-2">
+                    No Predictive Alerts
+                  </h3>
+                  <p className="text-slate-600">
+                    All zones are within safe thresholds. AI is monitoring crowd patterns continuously.
+                  </p>
+                </div>
+              ) : (
+                <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                  {activePredictiveAlerts.map((alert) => (
+                    <div
+                      key={alert.id}
+                      className={`bg-white rounded-xl shadow-md border-2 border-dashed overflow-hidden transition-all hover:shadow-lg ${
+                        alert.severity === 'CRITICAL' ? 'border-red-500' :
+                        alert.severity === 'HIGH' ? 'border-orange-500' :
+                        'border-amber-400'
+                      }`}
+                    >
+                      {/* Alert Header */}
+                      <div className={`px-6 py-4 ${
+                        alert.severity === 'CRITICAL' ? 'bg-red-50' :
+                        alert.severity === 'HIGH' ? 'bg-orange-50' :
+                        'bg-amber-50'
+                      }`}>
+                        <div className="flex items-start justify-between">
+                          <div>
+                            <div className="flex items-center gap-2 mb-2">
+                              <Zap className={`w-5 h-5 ${
+                                alert.severity === 'CRITICAL' ? 'text-red-600' :
+                                alert.severity === 'HIGH' ? 'text-orange-600' :
+                                'text-amber-600'
+                              }`} />
+                              <h3 className="text-lg font-bold text-slate-900">{alert.zoneName}</h3>
+                            </div>
+                            <div className="flex items-center gap-2 flex-wrap">
+                              <span className={`text-xs px-2 py-1 rounded-full font-bold ${
+                                alert.severity === 'CRITICAL' ? 'bg-red-100 text-red-700' :
+                                alert.severity === 'HIGH' ? 'bg-orange-100 text-orange-700' :
+                                'bg-amber-100 text-amber-700'
+                              }`}>
+                                {alert.severity}
+                              </span>
+                              <span className={`text-xs px-2 py-1 rounded-full font-medium ${
+                                alert.status === 'active' ? 'bg-blue-100 text-blue-700' :
+                                alert.status === 'acknowledged' ? 'bg-green-100 text-green-700' :
+                                alert.status === 'escalated' ? 'bg-purple-100 text-purple-700' :
+                                'bg-slate-100 text-slate-700'
+                              }`}>
+                                {alert.status.toUpperCase()}
+                              </span>
+                              <span className="text-xs text-slate-600 flex items-center gap-1">
+                                <Timer className="w-3 h-3" />
+                                {alert.predictedTime} minutes
+                              </span>
+                            </div>
+                          </div>
+                          <div className="text-right">
+                            <div className="text-2xl font-bold text-slate-900">
+                              {alert.predictedDensity.toFixed(1)}
+                              <span className="text-sm text-slate-500 ml-1">ppl/m²</span>
+                            </div>
+                            <div className="text-xs text-slate-600">
+                              Current: {alert.currentDensity.toFixed(1)}
+                            </div>
+                          </div>
+                        </div>
+                      </div>
+
+                      {/* Alert Body */}
+                      <div className="px-6 py-4 space-y-4">
+                        {/* Prediction Details */}
+                        <div>
+                          <div className="flex items-center justify-between mb-2">
+                            <span className="text-sm font-semibold text-slate-700">Confidence</span>
+                            <span className="text-sm font-bold text-slate-900">{alert.confidenceScore}%</span>
+                          </div>
+                          <div className="w-full bg-slate-200 rounded-full h-2 overflow-hidden">
+                            <div
+                              className="h-full bg-blue-500"
+                              style={{ width: `${alert.confidenceScore}%` }}
+                            />
+                          </div>
+                        </div>
+
+                        {/* Potential Outcome */}
+                        {alert.potentialOutcome && (
+                          <div className="bg-slate-50 rounded-lg p-3 border border-slate-200">
+                            <p className="text-sm font-semibold text-slate-900 mb-1">Potential Outcome:</p>
+                            <p className="text-sm text-slate-700">{alert.potentialOutcome}</p>
+                          </div>
+                        )}
+
+                        {/* Recommended Action */}
+                        {alert.recommendedAction && (
+                          <div className="bg-blue-50 rounded-lg p-3 border border-blue-200">
+                            <p className="text-sm font-semibold text-blue-900 mb-1">Recommended Action:</p>
+                            <p className="text-sm text-blue-800">{alert.recommendedAction}</p>
+                          </div>
+                        )}
+
+                        {/* Metadata */}
+                        <div className="flex items-center justify-between text-xs text-slate-500 pt-2 border-t border-slate-200">
+                          <span>Created: {alert.createdAt.toLocaleTimeString()}</span>
+                          <span>Duration: {Math.floor(alert.persistenceDuration / 60)}m</span>
+                        </div>
+                      </div>
+
+                      {/* Alert Actions */}
+                      <div className="px-6 py-4 bg-slate-50 border-t border-slate-200">
+                        <div className="flex items-center gap-2 flex-wrap">
+                          {alert.status === 'active' && (
+                            <button
+                              onClick={() => acknowledgeAlert(alert.id)}
+                              className="px-4 py-2 bg-blue-500 hover:bg-blue-600 text-white text-sm font-medium rounded-lg transition-colors flex items-center gap-1"
+                            >
+                              <CheckCircle2 className="w-4 h-4" />
+                              Acknowledge
+                            </button>
+                          )}
+                          {alert.status === 'acknowledged' && (
+                            <button
+                              onClick={() => escalateAlert(alert.id, 'Manual escalation by operator')}
+                              className="px-4 py-2 bg-purple-500 hover:bg-purple-600 text-white text-sm font-medium rounded-lg transition-colors flex items-center gap-1"
+                            >
+                              <TrendingUp className="w-4 h-4" />
+                              Escalate
+                            </button>
+                          )}
+                          <button
+                            onClick={() => resolveAlert(alert.id, 'Risk mitigated')}
+                            className="px-4 py-2 bg-green-500 hover:bg-green-600 text-white text-sm font-medium rounded-lg transition-colors flex items-center gap-1"
+                          >
+                            <CheckCircle2 className="w-4 h-4" />
+                            Resolve
+                          </button>
+                          {(alert.severity === 'CRITICAL' || alert.severity === 'HIGH') && (
+                            <button
+                              onClick={async () => {
+                                if (confirm(`Convert this predictive alert to an actual incident for ${alert.zoneName}?`)) {
+                                  await convertAlertToIncident(alert.id);
+                                  setActiveView('incidents');
+                                }
+                              }}
+                              className="px-4 py-2 bg-red-500 hover:bg-red-600 text-white text-sm font-medium rounded-lg transition-colors flex items-center gap-1 ml-auto"
+                            >
+                              <AlertTriangle className="w-4 h-4" />
+                              Convert to Incident
+                            </button>
+                          )}
+                        </div>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+
+              {/* Historical Alerts Summary */}
+              {historicalAlerts.length > 0 && (
+                <div className="bg-white rounded-xl shadow-sm border border-slate-200 p-4">
+                  <h3 className="text-sm font-bold text-slate-900 mb-2 flex items-center gap-2">
+                    <Clock className="w-4 h-4 text-slate-600" />
+                    Historical Alerts ({historicalAlerts.length})
+                  </h3>
+                  <p className="text-sm text-slate-600">
+                    {alertStatistics.resolved} resolved, {alertStatistics.converted} converted to incidents
+                  </p>
+                </div>
+              )}
+            </div>
+          </>
+        )}
       </div>
 
       {/* Incident Drawer */}

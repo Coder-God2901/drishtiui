@@ -24,9 +24,15 @@ import {
   Radio,
   Bell,
   Navigation,
+  PlayCircle,
+  XCircle,
+  Loader2,
+  Flag,
 } from "lucide-react";
 import { IndianMap, INDIAN_VENUES } from "./IndianMap";
 import { LeafletMap } from "./LeafletMap";
+import { useDigitalTwinSimulation } from "../hooks/useDigitalTwinSimulation";
+import { getMockEvacuationVenueGraph } from "../services/digitalTwinSimulationService";
 
 interface DigitalTwinLiveProps {
   onBack: () => void;
@@ -38,6 +44,11 @@ export function DigitalTwinLive({ onBack }: DigitalTwinLiveProps) {
     "1x"
   );
   const [mapType, setMapType] = useState<"google" | "leaflet">("leaflet");
+
+  // Evacuation simulation state
+  const { simulationResult, isSimulating, lastRunAt, runSimulation, clearSimulation } =
+    useDigitalTwinSimulation();
+  const [selectedScenario, setSelectedScenario] = useState<string>("partial-evac");
 
   // Real-time Anomaly Detection
   const detectedAnomalies = [
@@ -362,6 +373,90 @@ export function DigitalTwinLive({ onBack }: DigitalTwinLiveProps) {
       ],
     },
   ];
+
+  // Evacuation simulation scenarios
+  const evacuationScenarios = [
+    {
+      id: "partial-evac",
+      name: "Partial Evacuation - Main Stage Only",
+      description: "Evacuate main stage area due to crowd surge",
+      config: {
+        blockedGates: [],
+        blockedZones: [],
+        evacuationType: "PARTIAL" as const,
+        startTimeOffset: 0,
+      },
+      icon: <Users className="w-5 h-5" />,
+    },
+    {
+      id: "full-evac",
+      name: "Full Venue Evacuation",
+      description: "Complete evacuation of all areas",
+      config: {
+        blockedGates: [],
+        blockedZones: [],
+        evacuationType: "FULL" as const,
+        startTimeOffset: 0,
+      },
+      icon: <AlertTriangle className="w-5 h-5" />,
+    },
+    {
+      id: "blocked-north",
+      name: "North Exit Blocked",
+      description: "North exit unavailable, reroute to alternate exits",
+      config: {
+        blockedGates: ["exit-north"],
+        blockedZones: ["z-corridor-n"],
+        evacuationType: "FULL" as const,
+        startTimeOffset: 0,
+      },
+      icon: <XCircle className="w-5 h-5" />,
+    },
+    {
+      id: "critical-zone",
+      name: "Critical Zone - Stage Area",
+      description: "Main stage area becomes critical, block and evacuate",
+      config: {
+        blockedGates: [],
+        blockedZones: ["z-stage"],
+        evacuationType: "PARTIAL" as const,
+        startTimeOffset: 0,
+      },
+      icon: <AlertCircle className="w-5 h-5" />,
+    },
+  ];
+
+  // Handler for running evacuation simulation
+  const handleRunSimulation = () => {
+    const scenario = evacuationScenarios.find(s => s.id === selectedScenario);
+    if (!scenario) return;
+
+    const venueGraph = getMockEvacuationVenueGraph();
+
+    // Mock safety signals based on current live metrics
+    const safetySignals = {
+      crowdForecasts: [
+        { zoneId: "z-stage", severity: "HIGH" as const, density: 0.85, confidenceScore: 92 },
+        { zoneId: "z-food", severity: "MEDIUM" as const, density: 0.60, confidenceScore: 84 },
+        { zoneId: "z-seating", severity: "LOW" as const, density: 0.82, confidenceScore: 88 },
+        { zoneId: "z-corridor-n", severity: "MEDIUM" as const, density: 0.55, confidenceScore: 86 },
+        { zoneId: "z-corridor-s", severity: "MEDIUM" as const, density: 0.60, confidenceScore: 87 },
+      ],
+      predictiveAlerts: [
+        { zoneId: "z-stage", type: "crowd-surge", severity: "HIGH" as const },
+      ],
+      queuePressures: [
+        { queueId: "q1", zoneId: "z-food", spilloverRisk: "LOW" as const },
+      ],
+      gateStates: scenario.config.blockedGates?.map(gateId => ({
+        gateId,
+        status: "closed" as const,
+        linkedNodes: [gateId],
+      })) || [],
+    };
+
+    runSimulation(venueGraph, safetySignals, scenario.config);
+  };
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-slate-50 via-blue-50 to-purple-50">
@@ -1203,6 +1298,323 @@ export function DigitalTwinLive({ onBack }: DigitalTwinLiveProps) {
                 </div>
               </div>
             ))}
+          </div>
+
+          {/* Evacuation Simulation Section */}
+          <div className="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden">
+            <div className="px-6 py-4 border-b border-slate-200 bg-gradient-to-r from-purple-50 to-blue-50">
+              <div className="flex items-center justify-between">
+                <div>
+                  <h3 className="text-slate-900 text-xl flex items-center gap-2">
+                    <Target className="w-6 h-6 text-purple-600" />
+                    Digital Twin Evacuation Simulator
+                  </h3>
+                  <p className="text-slate-600 text-sm mt-1">
+                    Test emergency scenarios with forecast-aware routing
+                  </p>
+                </div>
+                {lastRunAt && (
+                  <div className="text-sm text-slate-600">
+                    Last run: {lastRunAt.toLocaleTimeString()}
+                  </div>
+                )}
+              </div>
+            </div>
+
+            <div className="p-6">
+              {/* Scenario Selection */}
+              <div className="mb-6">
+                <label className="block text-sm text-slate-700 mb-3">
+                  Select Evacuation Scenario
+                </label>
+                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-3">
+                  {evacuationScenarios.map((scenario) => (
+                    <button
+                      key={scenario.id}
+                      onClick={() => setSelectedScenario(scenario.id)}
+                      className={`p-4 rounded-xl border-2 transition-all text-left ${
+                        selectedScenario === scenario.id
+                          ? "border-purple-600 bg-purple-50"
+                          : "border-slate-200 bg-white hover:border-purple-300"
+                      }`}
+                    >
+                      <div className="flex items-start gap-3 mb-2">
+                        <div
+                          className={`p-2 rounded-lg ${
+                            selectedScenario === scenario.id
+                              ? "bg-purple-600 text-white"
+                              : "bg-slate-100 text-slate-600"
+                          }`}
+                        >
+                          {scenario.icon}
+                        </div>
+                        <div className="flex-1">
+                          <h4 className="text-slate-900 text-sm mb-1 leading-tight">
+                            {scenario.name}
+                          </h4>
+                          <p className="text-xs text-slate-600">
+                            {scenario.description}
+                          </p>
+                        </div>
+                      </div>
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              {/* Run Simulation Button */}
+              <div className="mb-6">
+                <button
+                  onClick={handleRunSimulation}
+                  disabled={isSimulating}
+                  className={`w-full py-4 rounded-xl text-white transition-all flex items-center justify-center gap-3 ${
+                    isSimulating
+                      ? "bg-slate-400 cursor-not-allowed"
+                      : "bg-gradient-to-r from-purple-600 to-blue-600 hover:from-purple-700 hover:to-blue-700"
+                  }`}
+                >
+                  {isSimulating ? (
+                    <>
+                      <Loader2 className="w-5 h-5 animate-spin" />
+                      Running Simulation...
+                    </>
+                  ) : (
+                    <>
+                      <PlayCircle className="w-5 h-5" />
+                      Run Evacuation Simulation
+                    </>
+                  )}
+                </button>
+              </div>
+
+              {/* Simulation Results */}
+              {simulationResult && (
+                <div className="space-y-6">
+                  {/* Summary Metrics */}
+                  <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
+                    <div className="p-4 rounded-xl bg-gradient-to-br from-green-50 to-emerald-50 border border-green-200">
+                      <p className="text-sm text-green-700 mb-1">Confidence Score</p>
+                      <p className="text-2xl text-green-900">
+                        {simulationResult.confidenceScore}%
+                      </p>
+                    </div>
+                    <div className="p-4 rounded-xl bg-gradient-to-br from-blue-50 to-cyan-50 border border-blue-200">
+                      <p className="text-sm text-blue-700 mb-1">Routes Found</p>
+                      <p className="text-2xl text-blue-900">
+                        {simulationResult.evacuationRoutes.length}
+                      </p>
+                    </div>
+                    <div className="p-4 rounded-xl bg-gradient-to-br from-amber-50 to-orange-50 border border-amber-200">
+                      <p className="text-sm text-amber-700 mb-1">Bottlenecks</p>
+                      <p className="text-2xl text-amber-900">
+                        {simulationResult.bottlenecks.length}
+                      </p>
+                    </div>
+                    <div className="p-4 rounded-xl bg-gradient-to-br from-purple-50 to-violet-50 border border-purple-200">
+                      <p className="text-sm text-purple-700 mb-1">Est. Evac Time</p>
+                      <p className="text-2xl text-purple-900">
+                        {Math.round(simulationResult.totalEvacuationTime / 60)} min
+                      </p>
+                    </div>
+                  </div>
+
+                  {/* Recommended Exit */}
+                  {simulationResult.recommendedExit && (
+                    <div className="p-5 rounded-xl bg-gradient-to-r from-green-50 to-emerald-50 border-2 border-green-300">
+                      <div className="flex items-start gap-3">
+                        <div className="p-2 bg-green-600 rounded-lg">
+                          <Flag className="w-5 h-5 text-white" />
+                        </div>
+                        <div className="flex-1">
+                          <h4 className="text-green-900 mb-1">Recommended Exit</h4>
+                          <p className="text-lg text-green-800">
+                            {simulationResult.evacuationRoutes.find(
+                              (r) => r.exitId === simulationResult.recommendedExit
+                            )?.exitName || simulationResult.recommendedExit}
+                          </p>
+                          <p className="text-sm text-green-700 mt-2">
+                            This exit offers the safest and fastest evacuation route based on
+                            current crowd conditions and forecast data.
+                          </p>
+                        </div>
+                      </div>
+                    </div>
+                  )}
+
+                  {/* Evacuation Routes */}
+                  <div>
+                    <h4 className="text-slate-900 mb-3 flex items-center gap-2">
+                      <Navigation className="w-5 h-5" />
+                      Evacuation Routes Analysis
+                    </h4>
+                    <div className="space-y-3">
+                      {simulationResult.evacuationRoutes.map((route, idx) => (
+                        <div
+                          key={idx}
+                          className={`p-4 rounded-xl border-2 ${
+                            route.exitId === simulationResult.recommendedExit
+                              ? "bg-green-50 border-green-300"
+                              : "bg-slate-50 border-slate-200"
+                          }`}
+                        >
+                          <div className="flex items-start justify-between mb-3">
+                            <div>
+                              <h5 className="text-slate-900 flex items-center gap-2">
+                                {route.exitName}
+                                {route.exitId === simulationResult.recommendedExit && (
+                                  <span className="px-2 py-0.5 bg-green-600 text-white text-xs rounded">
+                                    RECOMMENDED
+                                  </span>
+                                )}
+                              </h5>
+                              <p className="text-sm text-slate-600 mt-1">
+                                {route.path.length} waypoints
+                              </p>
+                            </div>
+                            <div className="text-right">
+                              <p className="text-lg text-slate-900">
+                                {Math.round(route.estimatedEvacuationTime / 60)} min
+                              </p>
+                              <p className="text-xs text-slate-600">evacuation time</p>
+                            </div>
+                          </div>
+
+                          <div className="grid grid-cols-2 gap-3">
+                            <div className="p-3 bg-white rounded-lg border border-slate-200">
+                              <p className="text-xs text-slate-600 mb-1">Safety Score</p>
+                              <div className="flex items-center gap-2">
+                                <div className="flex-1 bg-slate-200 rounded-full h-2">
+                                  <div
+                                    className={`h-2 rounded-full ${
+                                      route.safetyScore >= 75
+                                        ? "bg-green-600"
+                                        : route.safetyScore >= 50
+                                        ? "bg-amber-600"
+                                        : "bg-red-600"
+                                    }`}
+                                    style={{ width: `${route.safetyScore}%` }}
+                                  />
+                                </div>
+                                <span className="text-sm text-slate-900">
+                                  {route.safetyScore}
+                                </span>
+                              </div>
+                            </div>
+
+                            <div className="p-3 bg-white rounded-lg border border-slate-200">
+                              <p className="text-xs text-slate-600 mb-1">Congestion Risk</p>
+                              <p
+                                className={`text-sm ${
+                                  route.congestionRisk === "HIGH"
+                                    ? "text-red-700"
+                                    : route.congestionRisk === "MEDIUM"
+                                    ? "text-amber-700"
+                                    : "text-green-700"
+                                }`}
+                              >
+                                {route.congestionRisk}
+                              </p>
+                            </div>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+
+                  {/* Bottlenecks */}
+                  {simulationResult.bottlenecks.length > 0 && (
+                    <div>
+                      <h4 className="text-slate-900 mb-3 flex items-center gap-2">
+                        <AlertTriangle className="w-5 h-5 text-amber-600" />
+                        Identified Bottlenecks
+                      </h4>
+                      <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                        {simulationResult.bottlenecks.map((bottleneck, idx) => (
+                          <div
+                            key={idx}
+                            className={`p-4 rounded-xl border-2 ${
+                              bottleneck.severity === "CRITICAL"
+                                ? "bg-red-50 border-red-300"
+                                : bottleneck.severity === "HIGH"
+                                ? "bg-orange-50 border-orange-300"
+                                : "bg-amber-50 border-amber-300"
+                            }`}
+                          >
+                            <div className="flex items-start gap-3">
+                              <div
+                                className={`p-2 rounded-lg ${
+                                  bottleneck.severity === "CRITICAL"
+                                    ? "bg-red-600"
+                                    : bottleneck.severity === "HIGH"
+                                    ? "bg-orange-600"
+                                    : "bg-amber-600"
+                                }`}
+                              >
+                                <AlertTriangle className="w-4 h-4 text-white" />
+                              </div>
+                              <div>
+                                <h5 className="text-slate-900">{bottleneck.nodeName}</h5>
+                                <p
+                                  className={`text-sm mt-1 ${
+                                    bottleneck.severity === "CRITICAL"
+                                      ? "text-red-700"
+                                      : bottleneck.severity === "HIGH"
+                                      ? "text-orange-700"
+                                      : "text-amber-700"
+                                  }`}
+                                >
+                                  {bottleneck.severity} severity
+                                </p>
+                                <p className="text-xs text-slate-600 mt-1">
+                                  Multiple routes converge here
+                                </p>
+                              </div>
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+
+                  {/* Unsafe Zones */}
+                  {simulationResult.unsafeZones.length > 0 && (
+                    <div>
+                      <h4 className="text-slate-900 mb-3 flex items-center gap-2">
+                        <XCircle className="w-5 h-5 text-red-600" />
+                        Unsafe Zones to Avoid
+                      </h4>
+                      <div className="flex flex-wrap gap-2">
+                        {simulationResult.unsafeZones.map((zone, idx) => (
+                          <span
+                            key={idx}
+                            className="px-4 py-2 bg-red-100 text-red-800 rounded-lg text-sm border border-red-300"
+                          >
+                            {zone}
+                          </span>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+
+                  {/* Action Buttons */}
+                  <div className="flex gap-3">
+                    <button
+                      onClick={handleRunSimulation}
+                      className="flex-1 py-3 rounded-xl bg-purple-600 text-white hover:bg-purple-700 transition-all flex items-center justify-center gap-2"
+                    >
+                      <PlayCircle className="w-5 h-5" />
+                      Re-run Simulation
+                    </button>
+                    <button
+                      onClick={clearSimulation}
+                      className="px-6 py-3 rounded-xl bg-slate-200 text-slate-700 hover:bg-slate-300 transition-all"
+                    >
+                      Clear Results
+                    </button>
+                  </div>
+                </div>
+              )}
+            </div>
           </div>
 
           {/* Crowd Flow Analysis */}

@@ -9,7 +9,7 @@
  * - Visualize changes on interactive map
  */
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useMemo } from "react";
 import {
   ArrowLeft,
   DoorOpen,
@@ -32,7 +32,19 @@ import {
   Search,
   Layers,
   Info,
+  Lightbulb,
+  ThumbsUp,
+  ThumbsDown,
+  Eye,
+  Sparkles,
+  Timer,
+  X,
 } from "lucide-react";
+import { useGateRecommendations } from "../hooks/useGateRecommendations";
+import { useCrowdForecast } from "../hooks/useCrowdForecast";
+import { usePredictiveAlerts } from "../hooks/usePredictiveAlerts";
+import { CountdownTimer } from "./CountdownTimer";
+import type { GateState, ZoneConnection } from "../types/gateRecommendation";
 
 interface GateControlPageProps {
   onBack: () => void;
@@ -172,6 +184,35 @@ export function GateControlPage({ onBack }: GateControlPageProps) {
   ]);
 
   const [toasts, setToasts] = useState<ToastMessage[]>([]);
+
+  // Real-time simulation - Update gate data periodically to simulate backend updates
+  useEffect(() => {
+    const interval = setInterval(() => {
+      setGates((prevGates) =>
+        prevGates.map((gate) => {
+          // Simulate realistic crowd flow changes
+          const flowChange = Math.floor(Math.random() * 100) - 50; // -50 to +50
+          const newCrowd = Math.max(
+            0,
+            Math.min(gate.maxCapacity, gate.currentCrowd + flowChange)
+          );
+
+          // Occasionally update throughput
+          const throughputChange = Math.random() > 0.7 ? Math.floor(Math.random() * 200) - 100 : 0;
+          const newThroughput = Math.max(800, Math.min(1500, gate.throughput + throughputChange));
+
+          return {
+            ...gate,
+            currentCrowd: newCrowd,
+            throughput: newThroughput,
+            lastUpdated: new Date(),
+          };
+        })
+      );
+    }, 3000); // Update every 3 seconds
+
+    return () => clearInterval(interval);
+  }, []);
   const [selectedGate, setSelectedGate] = useState<Gate | null>(null);
   const [hoveredGate, setHoveredGate] = useState<string | null>(null);
   const [filterStatus, setFilterStatus] = useState<"all" | GateStatus>("all");
@@ -179,6 +220,145 @@ export function GateControlPage({ onBack }: GateControlPageProps) {
   const [showDeleteModal, setShowDeleteModal] = useState(false);
   const [gateToDelete, setGateToDelete] = useState<Gate | null>(null);
   const [impactedZones, setImpactedZones] = useState<string[]>([]);
+
+  // Initialize AI recommendation hooks
+  // Convert zones to Zone[] format for useCrowdForecast
+  const crowdZones = zones.map(z => ({
+    id: z.id,
+    name: z.name,
+    currentDensity: 3.5,
+    capacity: 5000,
+    area: 1000,
+    occupancy: 3500
+  }));
+
+  const { forecasts } = useCrowdForecast({ 
+    enabled: true,
+    zones: crowdZones,
+    context: {
+      timeToEventPeak: 45,
+      gateStates: { 
+        open: gates.filter(g => g.status === "open").length, 
+        closed: gates.filter(g => g.status === "closed").length, 
+        congested: gates.filter(g => g.status === "congested").length 
+      },
+      weatherFactor: 0.9
+    }
+  });
+  const { activeAlerts } = usePredictiveAlerts({
+    enabled: true,
+    forecasts,
+  });
+
+  // Demo: Add simulated high-risk alerts for testing
+  const [simulatedAlerts, setSimulatedAlerts] = useState<any[]>([]);
+  
+  const triggerSimulatedRisk = () => {
+    const mockAlerts = [
+      {
+        id: 'sim-alert-1',
+        type: 'density',
+        severity: 'CRITICAL',
+        title: 'Critical Density in Zone B',
+        description: 'Zone B approaching stampede risk threshold',
+        timestamp: new Date(),
+        zoneId: 'Z2',
+        zoneName: 'Zone B',
+        predictedDensity: 4.8,
+        threshold: 4.0,
+        confidenceScore: 89,
+        confidence: 0.89,
+        timeToThreshold: 3,
+        recommendedActions: ['restrict_gate', 'open_alternate'],
+        riskLevel: 'CRITICAL' as const,
+      },
+      {
+        id: 'sim-alert-2',
+        type: 'density',
+        severity: 'HIGH',
+        title: 'High Density Building in Zone D',
+        description: 'Zone D showing increasing crowd pressure',
+        timestamp: new Date(),
+        zoneId: 'Z4',
+        zoneName: 'Zone D',
+        predictedDensity: 3.6,
+        threshold: 3.0,
+        confidenceScore: 72,
+        confidence: 0.72,
+        timeToThreshold: 8,
+        recommendedActions: ['reduce_entry_rate', 'activate_overflow'],
+        riskLevel: 'HIGH' as const,
+      },
+    ];
+    
+    setSimulatedAlerts(mockAlerts);
+    showToast('Simulated high-risk conditions activated', 'info');
+    console.log('[GateControlPage] Simulation triggered with alerts:', mockAlerts);
+  };
+
+  const clearSimulation = () => {
+    setSimulatedAlerts([]);
+    showToast('Simulation cleared', 'info');
+  };
+
+  // Combine real and simulated alerts (with safety check, memoized to prevent infinite loops)
+  const allAlerts = useMemo(() => {
+    return [...(activeAlerts || []), ...simulatedAlerts];
+  }, [activeAlerts, simulatedAlerts]);
+
+  // Convert gate data to GateState format for recommendations
+  const gateStates: GateState[] = gates.map((gate) => {
+    const utilization = gate.maxCapacity > 0 
+      ? Math.round((gate.currentCrowd / gate.maxCapacity) * 100) 
+      : 0;
+    
+    // Find primary zone for this gate
+    const primaryZone = zones.find(z => z.gates.includes(gate.id));
+    
+    return {
+      gateId: gate.id,
+      gateName: gate.name,
+      zoneId: primaryZone?.id || 'unknown',
+      zoneName: primaryZone?.name || 'Unknown Zone',
+      status: gate.status === "open" ? "open" : gate.status === "closed" ? "closed" : "restricted",
+      currentFlow: gate.currentCrowd,
+      capacity: gate.maxCapacity,
+      utilization,
+    };
+  });
+
+  // Define zone connections for recommendation algorithm
+  const zoneConnections: ZoneConnection[] = [
+    { fromZoneId: "Z1", toZoneId: "Z2", gateId: "G1", bidirectional: true },
+    { fromZoneId: "Z2", toZoneId: "Z3", gateId: "G2", bidirectional: true },
+    { fromZoneId: "Z1", toZoneId: "Z4", gateId: "G3", bidirectional: false },
+    { fromZoneId: "Z4", toZoneId: "Z5", gateId: "G4", bidirectional: true },
+    { fromZoneId: "Z5", toZoneId: "Z1", gateId: "G5", bidirectional: false },
+  ];
+
+  const {
+    activeRecommendations,
+    historicalRecommendations,
+    recommendationStatistics,
+    isEvaluating,
+    lastEvaluated,
+    acknowledgeRecommendation,
+    applyRecommendation,
+    dismissRecommendation,
+    cancelScheduledRecommendation,
+    modifyScheduledDelay,
+  } = useGateRecommendations({
+    enabled: true,
+    gateStates,
+    zoneConnections,
+    forecasts,
+    predictiveAlerts: allAlerts, // Use combined alerts
+  });
+
+  // Calculate acceptance rate for display
+  const acceptanceRate = recommendationStatistics.total > 0
+    ? (recommendationStatistics.applied / recommendationStatistics.total) * 100
+    : 0;
 
   // Calculate zone accessibility whenever gates change
   useEffect(() => {
@@ -355,10 +535,432 @@ export function GateControlPage({ onBack }: GateControlPageProps) {
                 <XCircle className="w-4 h-4" />
                 {gates.filter((g) => g.status === "closed").length} Gates Closed
               </div>
+              
+              {/* Demo Controls */}
+              {simulatedAlerts.length === 0 ? (
+                <button
+                  onClick={triggerSimulatedRisk}
+                  className="flex items-center gap-2 px-4 py-2 bg-gradient-to-r from-orange-500 to-red-500 text-white rounded-lg hover:from-orange-600 hover:to-red-600 transition-all shadow-md text-sm font-medium"
+                >
+                  <AlertTriangle className="w-4 h-4" />
+                  Simulate High Risk (Demo)
+                </button>
+              ) : (
+                <button
+                  onClick={clearSimulation}
+                  className="flex items-center gap-2 px-4 py-2 bg-slate-600 text-white rounded-lg hover:bg-slate-700 transition-all shadow-md text-sm font-medium"
+                >
+                  <XCircle className="w-4 h-4" />
+                  Clear Simulation
+                </button>
+              )}
             </div>
           </div>
         </div>
       </header>
+
+      {/* AI Gate Recommendations Section */}
+      <section className="max-w-7xl mx-auto px-6 py-6">
+          <div className="bg-gradient-to-r from-blue-50 to-indigo-50 rounded-xl border-2 border-blue-200 shadow-lg overflow-hidden">
+            <div className="px-6 py-4 bg-white/80 backdrop-blur-sm border-b border-blue-200 flex items-center justify-between">
+              <div className="flex items-center gap-3">
+                <div className="p-2 bg-blue-100 rounded-lg">
+                  <Sparkles className="w-5 h-5 text-blue-600" />
+                </div>
+                <div>
+                  <h3 className="text-lg font-semibold text-slate-900 flex items-center gap-2">
+                    AI Gate Recommendations
+                    {isEvaluating && (
+                      <span className="text-xs text-blue-600 animate-pulse">
+                        Analyzing...
+                      </span>
+                    )}
+                  </h3>
+                  <p className="text-sm text-slate-600">
+                    Smart suggestions based on crowd forecasts and safety alerts
+                  </p>
+                </div>
+              </div>
+              <div className="flex items-center gap-4">
+                <div className="text-right">
+                  <p className="text-xs text-slate-500">Acceptance Rate</p>
+                  <p className="text-lg font-semibold text-green-600">
+                    {acceptanceRate.toFixed(0)}%
+                  </p>
+                </div>
+                <div className="text-right">
+                  <p className="text-xs text-slate-500">Active</p>
+                  <p className="text-lg font-semibold text-blue-600">
+                    {activeRecommendations.length}
+                  </p>
+                </div>
+              </div>
+            </div>
+
+            <div className="p-6 space-y-4">
+              {activeRecommendations.length === 0 ? (
+                <div className="text-center py-12">
+                  <Lightbulb className="w-12 h-12 text-slate-300 mx-auto mb-4" />
+                  <h4 className="text-lg font-semibold text-slate-600 mb-2">
+                    No Active Recommendations
+                  </h4>
+                  <p className="text-sm text-slate-500 mb-4">
+                    {isEvaluating
+                      ? 'AI is analyzing crowd data and gate status...'
+                      : 'All gates are operating normally. AI will suggest actions if risks are detected.'}
+                  </p>
+                  <div className="text-xs text-slate-400">
+                    Last evaluated: {lastEvaluated ? new Date(lastEvaluated).toLocaleTimeString() : 'Never'}
+                  </div>
+                </div>
+              ) : (
+                activeRecommendations.map((recommendation) => {
+                const gate = gates.find((g) => g.id === recommendation.gateId);
+                if (!gate) return null;
+
+                const actionColors = {
+                  OPEN: "bg-green-100 text-green-700 border-green-300",
+                  CLOSE: "bg-red-100 text-red-700 border-red-300",
+                  RESTRICT: "bg-orange-100 text-orange-700 border-orange-300",
+                  MAINTAIN: "bg-slate-100 text-slate-700 border-slate-300",
+                };
+
+                const priorityColors = {
+                  critical: "border-red-500 bg-red-50",
+                  high: "border-orange-500 bg-orange-50",
+                  medium: "border-yellow-500 bg-yellow-50",
+                  low: "border-blue-500 bg-blue-50",
+                };
+
+                // Timing info
+                const isScheduled = recommendation.status === 'scheduled';
+                const isDelayed = recommendation.timing === 'AFTER_DELAY' && !isScheduled;
+
+                return (
+                  <div
+                    key={recommendation.id}
+                    className={`bg-white rounded-lg border-2 ${
+                      priorityColors[recommendation.priority]
+                    } p-5 shadow-md hover:shadow-lg transition-all`}
+                  >
+                    {/* AI Suggestion Badge - Compact Top Row */}
+                    <div className="flex items-center justify-between mb-3 pb-3 border-b border-slate-200">
+                      <div className="flex items-center gap-2">
+                        <Sparkles className="w-4 h-4 text-purple-600" />
+                        <span className="text-sm font-semibold text-slate-700">
+                          AI Suggestion
+                        </span>
+                        {isScheduled && (
+                          <span className="px-2 py-0.5 bg-amber-100 text-amber-700 rounded-full text-xs font-medium">
+                            Scheduled
+                          </span>
+                        )}
+                        {isDelayed && !isScheduled && (
+                          <span className="px-2 py-0.5 bg-blue-100 text-blue-700 rounded-full text-xs font-medium">
+                            Delayed Action
+                          </span>
+                        )}
+                      </div>
+                      
+                      {isScheduled && recommendation.scheduledExecutionTime && (
+                        <CountdownTimer 
+                          targetTime={recommendation.scheduledExecutionTime}
+                          compact={true}
+                        />
+                      )}
+                    </div>
+
+                    <div className="flex items-start justify-between gap-4">
+                      <div className="flex-1">
+                        <div className="flex items-center gap-3 mb-3">
+                          <span
+                            className={`px-3 py-1 rounded-full text-sm font-semibold border ${
+                              actionColors[recommendation.action]
+                            }`}
+                          >
+                            {recommendation.action}
+                          </span>
+                          <h4 className="font-semibold text-slate-900">
+                            {gate.name}
+                          </h4>
+                          <span className="text-xs text-slate-500 px-2 py-1 bg-slate-100 rounded">
+                            {recommendation.priority.toUpperCase()}
+                          </span>
+                        </div>
+
+                        <div className="space-y-2 mb-4">
+                          <div className="flex items-start gap-2">
+                            <Lightbulb className="w-4 h-4 text-amber-600 mt-0.5 flex-shrink-0" />
+                            <p className="text-sm text-slate-700">
+                              <span className="font-medium">Reason:</span>{" "}
+                              {recommendation.reason}
+                            </p>
+                          </div>
+
+                          <div className="flex items-start gap-2">
+                            <TrendingDown className="w-4 h-4 text-blue-600 mt-0.5 flex-shrink-0" />
+                            <p className="text-sm text-slate-700">
+                              <span className="font-medium">Expected Impact:</span> Density reduction {recommendation.expectedImpact.densityReduction.toFixed(0)}%, affects {recommendation.expectedImpact.affectedZones.length} zones
+                            </p>
+                          </div>
+
+                          {/* Timing info */}
+                          {recommendation.timing === 'AFTER_DELAY' && recommendation.delayMinutes && !isScheduled && (
+                            <div className="flex items-start gap-2">
+                              <Timer className="w-4 h-4 text-purple-600 mt-0.5 flex-shrink-0" />
+                              <p className="text-sm text-purple-700">
+                                <span className="font-medium">Timing:</span> Recommended to execute in {recommendation.delayMinutes} minutes
+                              </p>
+                            </div>
+                          )}
+
+                          <div className="flex items-center gap-4 mt-3">
+                            <div className="flex items-center gap-2">
+                              <div className="flex-1 bg-slate-200 rounded-full h-2 w-24">
+                                <div
+                                  className="bg-green-500 h-2 rounded-full transition-all"
+                                  style={{
+                                    width: `${recommendation.confidenceScore}%`,
+                                  }}
+                                />
+                              </div>
+                              <span className="text-xs font-medium text-slate-600">
+                                {recommendation.confidenceScore}% confidence
+                              </span>
+                            </div>
+
+                            <div className="text-xs text-slate-500">
+                              Affects: {recommendation.targetZoneName}
+                            </div>
+                          </div>
+                        </div>
+
+                        {recommendation.status === "acknowledged" && (
+                          <div className="flex items-center gap-2 text-xs text-blue-600 mb-3 bg-blue-50 px-3 py-2 rounded">
+                            <CheckCircle2 className="w-4 h-4" />
+                            Acknowledged - Awaiting action
+                          </div>
+                        )}
+                      </div>
+
+                      <div className="flex flex-col gap-2">
+                        {recommendation.status === "active" && (
+                          <>
+                            <button
+                              onClick={() => {
+                                applyRecommendation(recommendation.id);
+                                // Update gate status based on recommendation
+                                setGates((prev) =>
+                                  prev.map((g) =>
+                                    g.id === recommendation.gateId
+                                      ? {
+                                          ...g,
+                                          status:
+                                            recommendation.action === "OPEN"
+                                              ? "open"
+                                              : recommendation.action === "CLOSE"
+                                              ? "closed"
+                                              : recommendation.action === "RESTRICT"
+                                              ? "congested"
+                                              : g.status,
+                                        }
+                                      : g
+                                  )
+                                );
+                                showToast(
+                                  recommendation.timing === 'NOW' 
+                                    ? `Applied: ${recommendation.action} ${gate.name}`
+                                    : `Scheduled: ${recommendation.action} ${gate.name} in ${recommendation.delayMinutes}min`,
+                                  "success"
+                                );
+                              }}
+                              className="flex items-center gap-2 px-4 py-2 bg-green-600 text-white rounded-lg hover:bg-green-700 transition-colors text-sm font-medium shadow-md"
+                            >
+                              <ThumbsUp className="w-4 h-4" />
+                              {recommendation.timing === 'NOW' ? 'Apply Now' : 'Schedule'}
+                            </button>
+                            
+                            {/* Modify Delay Dropdown */}
+                            {recommendation.timing === 'AFTER_DELAY' && (
+                              <select
+                                onChange={(e) => {
+                                  const newDelay = parseInt(e.target.value);
+                                  modifyScheduledDelay(recommendation.id, newDelay);
+                                  showToast(
+                                    `Updated delay to ${newDelay} minutes`,
+                                    "info"
+                                  );
+                                }}
+                                value={recommendation.delayMinutes || 3}
+                                className="px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white hover:bg-slate-50 transition-colors"
+                              >
+                                <option value={3}>3 minutes</option>
+                                <option value={5}>5 minutes</option>
+                                <option value={10}>10 minutes</option>
+                              </select>
+                            )}
+                            
+                            <button
+                              onClick={() => {
+                                acknowledgeRecommendation(recommendation.id);
+                                showToast(
+                                  `Acknowledged recommendation for ${gate.name}`,
+                                  "info"
+                                );
+                              }}
+                              className="flex items-center gap-2 px-4 py-2 bg-blue-100 text-blue-700 rounded-lg hover:bg-blue-200 transition-colors text-sm"
+                            >
+                              <Eye className="w-4 h-4" />
+                              Review
+                            </button>
+                          </>
+                        )}
+                        
+                        {isScheduled && (
+                          <>
+                            <div className="px-3 py-2 bg-amber-50 border border-amber-200 rounded-lg text-xs text-amber-700">
+                              <p className="font-medium mb-1">Executing in:</p>
+                              {recommendation.scheduledExecutionTime && (
+                                <CountdownTimer 
+                                  targetTime={recommendation.scheduledExecutionTime}
+                                  className="text-amber-700"
+                                />
+                              )}
+                            </div>
+                            
+                            <button
+                              onClick={() => {
+                                cancelScheduledRecommendation(recommendation.id);
+                                showToast(
+                                  `Cancelled scheduled action for ${gate.name}`,
+                                  "info"
+                                );
+                              }}
+                              className="flex items-center gap-2 px-4 py-2 bg-red-100 text-red-700 rounded-lg hover:bg-red-200 transition-colors text-sm font-medium"
+                            >
+                              <X className="w-4 h-4" />
+                              Cancel
+                            </button>
+                            
+                            {/* Modify scheduled delay */}
+                            <select
+                              onChange={(e) => {
+                                const newDelay = parseInt(e.target.value);
+                                modifyScheduledDelay(recommendation.id, newDelay);
+                                showToast(
+                                  `Rescheduled to ${newDelay} minutes`,
+                                  "info"
+                                );
+                              }}
+                              className="px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white hover:bg-slate-50 transition-colors"
+                            >
+                              <option value={3}>3 minutes</option>
+                              <option value={5}>5 minutes</option>
+                              <option value={10}>10 minutes</option>
+                            </select>
+                          </>
+                        )}
+                        
+                        {recommendation.status === "acknowledged" && (
+                          <button
+                            onClick={() => {
+                              applyRecommendation(recommendation.id);
+                              setGates((prev) =>
+                                prev.map((g) =>
+                                  g.id === recommendation.gateId
+                                    ? {
+                                        ...g,
+                                        status:
+                                          recommendation.action === "OPEN"
+                                            ? "open"
+                                            : recommendation.action === "CLOSE"
+                                            ? "closed"
+                                            : recommendation.action === "RESTRICT"
+                                            ? "congested"
+                                            : g.status,
+                                      }
+                                    : g
+                                )
+                              );
+                              showToast(
+                                `Applied: ${recommendation.action} ${gate.name}`,
+                                "success"
+                              );
+                            }}
+                            className="flex items-center gap-2 px-4 py-2 bg-green-600 text-white rounded-lg hover:bg-green-700 transition-colors text-sm font-medium shadow-md"
+                          >
+                            <ThumbsUp className="w-4 h-4" />
+                            Apply Now
+                          </button>
+                        )}
+                        
+                        {!isScheduled && (
+                          <button
+                            onClick={() => {
+                              dismissRecommendation(recommendation.id);
+                              showToast(
+                                `Dismissed recommendation for ${gate.name}`,
+                                "info"
+                              );
+                            }}
+                            className="flex items-center gap-2 px-4 py-2 bg-slate-100 text-slate-700 rounded-lg hover:bg-slate-200 transition-colors text-sm"
+                          >
+                            <ThumbsDown className="w-4 h-4" />
+                            Dismiss
+                          </button>
+                        )}
+                        
+                        <button
+                          onClick={() => {
+                            setSelectedGate(gate);
+                            // Scroll to map
+                            document.querySelector(".relative.bg-gradient-to-br.from-slate-100")?.scrollIntoView({ behavior: "smooth" });
+                          }}
+                          className="flex items-center gap-2 px-4 py-2 bg-slate-100 text-slate-700 rounded-lg hover:bg-slate-200 transition-colors text-sm"
+                        >
+                          <MapPin className="w-4 h-4" />
+                          View
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                );
+              })
+              )}
+            </div>
+
+            {historicalRecommendations.length > 0 && (
+              <div className="px-6 pb-4">
+                <details className="group">
+                  <summary className="cursor-pointer text-sm text-slate-600 hover:text-slate-900 flex items-center gap-2">
+                    <span>View History ({historicalRecommendations.length} past recommendations)</span>
+                  </summary>
+                  <div className="mt-3 space-y-2">
+                    {historicalRecommendations.slice(0, 5).map((rec) => (
+                      <div
+                        key={rec.id}
+                        className="flex items-center justify-between text-xs text-slate-600 bg-slate-50 px-3 py-2 rounded"
+                      >
+                        <span>
+                          {rec.action} - {gates.find((g) => g.id === rec.gateId)?.name || rec.gateId}
+                        </span>
+                        <span
+                          className={`px-2 py-0.5 rounded ${
+                            rec.status === "applied"
+                              ? "bg-green-100 text-green-700"
+                              : "bg-slate-200 text-slate-700"
+                          }`}
+                        >
+                          {rec.status}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                </details>
+              </div>
+            )}
+          </div>
+      </section>
 
       {/* Main Content - Split Layout */}
       <main className="max-w-7xl mx-auto px-6 py-8">
