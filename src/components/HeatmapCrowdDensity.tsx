@@ -18,9 +18,12 @@ import {
   Lightbulb,
   ArrowRight,
   Layers,
-  Timer
+  Timer,
+  Zap
 } from 'lucide-react';
 import { LeafletMap } from './LeafletMap';
+import { useCrowdForecast } from '../hooks/useCrowdForecast';
+import { Zone } from '../types/forecast';
 
 interface HeatmapCrowdDensityProps {
   onBack: () => void;
@@ -333,6 +336,30 @@ export function HeatmapCrowdDensity({ onBack }: HeatmapCrowdDensityProps) {
   const [showLabels, setShowLabels] = useState(true);
   const [showBoundaries, setShowBoundaries] = useState(true);
   const [viewMode, setViewMode] = useState<'live' | 'historical'>('live');
+  const [showForecast, setShowForecast] = useState(false);
+
+  // Convert zone data to forecast-compatible format
+  const forecastZones: Zone[] = zones.slice(0, 8).map(zone => ({
+    id: zone.id,
+    name: zone.name,
+    currentDensity: zone.occupancy / (zone.capacity / 4), // Approximate density
+    capacity: zone.capacity,
+    occupancy: zone.occupancy,
+    area: zone.capacity / 4, // Approximate area
+    coordinates: zone.coordinates,
+    trend: zone.trend,
+  }));
+
+  // Initialize crowd forecasting
+  const { forecasts, lastUpdated: forecastUpdated, isForecasting } = useCrowdForecast({
+    zones: forecastZones,
+    context: {
+      timeToEventPeak: 30,
+      gateStates: { open: 5, closed: 1, congested: 2 },
+      weatherFactor: 0.85,
+    },
+    enabled: showForecast && isLive,
+  });
 
   const getDensityColor = (density: 'high' | 'medium' | 'low') => {
     switch (density) {
@@ -561,6 +588,22 @@ export function HeatmapCrowdDensity({ onBack }: HeatmapCrowdDensityProps) {
                 <Grid3x3 className="w-4 h-4 text-white" />
                 <span className="text-xs font-medium text-white">Boundaries</span>
               </button>
+
+              {/* Toggle Forecast Overlay */}
+              <button
+                onClick={() => setShowForecast(!showForecast)}
+                className={`flex items-center gap-2 px-3 py-1.5 rounded-lg transition-all ${
+                  showForecast 
+                    ? 'bg-orange-500 hover:bg-orange-600 shadow-lg shadow-orange-500/30' 
+                    : 'bg-white/10 hover:bg-white/20'
+                }`}
+              >
+                <Zap className="w-4 h-4 text-white" />
+                <span className="text-xs font-medium text-white">AI Forecast</span>
+                {isForecasting && showForecast && (
+                  <div className="w-1.5 h-1.5 bg-white rounded-full animate-pulse" />
+                )}
+              </button>
             </div>
           </div>
 
@@ -664,6 +707,114 @@ export function HeatmapCrowdDensity({ onBack }: HeatmapCrowdDensityProps) {
               );
             })}
           </div>
+
+          {/* AI Forecast Overlay Panel */}
+          {showForecast && forecasts && (
+            <div className="border-t-2 border-orange-200 bg-gradient-to-br from-orange-50/50 to-red-50/30 p-6">
+              <div className="flex items-center gap-2 mb-4">
+                <Zap className="w-5 h-5 text-orange-600" />
+                <h3 className="text-lg font-bold text-slate-900">AI Crowd Forecasts</h3>
+                <span className="bg-orange-100 text-orange-700 text-xs font-bold px-2 py-0.5 rounded-full">
+                  PREDICTIVE
+                </span>
+                {isForecasting && (
+                  <div className="w-2 h-2 bg-orange-500 rounded-full animate-pulse ml-auto" />
+                )}
+              </div>
+
+              <div className="grid grid-cols-3 gap-4">
+                {forecasts.forecasts.slice(0, 6).map(zoneForecast => {
+                  const next15Min = zoneForecast.predictions.find(p => p.timeHorizon === 15);
+                  if (!next15Min) return null;
+
+                  return (
+                    <div
+                      key={zoneForecast.zoneId}
+                      className={`bg-white/80 backdrop-blur-sm rounded-lg border-2 p-3 transition-all ${
+                        next15Min.riskLevel === 'CRITICAL' ? 'border-red-500 shadow-lg shadow-red-200' :
+                        next15Min.riskLevel === 'HIGH' ? 'border-orange-500' :
+                        next15Min.riskLevel === 'MEDIUM' ? 'border-amber-400' :
+                        'border-emerald-400'
+                      }`}
+                    >
+                      <div className="flex items-start justify-between mb-2">
+                        <div>
+                          <h4 className="font-bold text-sm text-slate-900">{zoneForecast.zoneName}</h4>
+                          <span className={`text-[10px] px-2 py-0.5 rounded-full font-bold mt-1 inline-block ${
+                            next15Min.riskLevel === 'CRITICAL' ? 'bg-red-100 text-red-700' :
+                            next15Min.riskLevel === 'HIGH' ? 'bg-orange-100 text-orange-700' :
+                            next15Min.riskLevel === 'MEDIUM' ? 'bg-amber-100 text-amber-700' :
+                            'bg-emerald-100 text-emerald-700'
+                          }`}>
+                            {next15Min.riskLevel}
+                          </span>
+                        </div>
+                        <div className="text-right">
+                          <div className="text-[10px] text-slate-500">in 15 min</div>
+                          <div className="text-lg font-bold text-slate-900">
+                            {next15Min.predictedDensity.toFixed(1)}
+                            <span className="text-xs text-slate-500 ml-1">ppl/m²</span>
+                          </div>
+                        </div>
+                      </div>
+
+                      <div className="space-y-1.5">
+                        <div className="flex items-center justify-between text-xs">
+                          <span className="text-slate-600">Current</span>
+                          <span className="font-semibold text-slate-900">
+                            {zoneForecast.currentDensity.toFixed(1)} ppl/m²
+                          </span>
+                        </div>
+
+                        <div className="flex items-center justify-between text-xs">
+                          <span className="text-slate-600">Trend</span>
+                          <span className={`font-semibold ${
+                            next15Min.trendDirection === 'increasing' ? 'text-red-600' :
+                            next15Min.trendDirection === 'decreasing' ? 'text-emerald-600' :
+                            'text-slate-600'
+                          }`}>
+                            {next15Min.trendDirection === 'increasing' ? '↑' : 
+                             next15Min.trendDirection === 'decreasing' ? '↓' : '→'} 
+                            {next15Min.trendDirection}
+                          </span>
+                        </div>
+
+                        <div className="flex items-center justify-between text-xs">
+                          <span className="text-slate-600">Confidence</span>
+                          <div className="flex items-center gap-1">
+                            <div className="w-16 bg-slate-200 rounded-full h-1.5 overflow-hidden">
+                              <div
+                                className="h-full bg-blue-500"
+                                style={{ width: `${next15Min.confidenceScore}%` }}
+                              />
+                            </div>
+                            <span className="font-semibold text-slate-900 text-[10px]">
+                              {next15Min.confidenceScore}%
+                            </span>
+                          </div>
+                        </div>
+
+                        {next15Min.thresholdCrossing?.willCross && (
+                          <div className="flex items-center gap-1 bg-red-50 border border-red-200 rounded px-2 py-1 mt-2">
+                            <AlertTriangle className="w-3 h-3 text-red-600 flex-shrink-0" />
+                            <span className="text-[10px] text-red-700 font-medium">
+                              Crosses threshold in ~{next15Min.thresholdCrossing.estimatedTime} min
+                            </span>
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+
+              {forecastUpdated && (
+                <p className="text-xs text-slate-500 mt-4 text-right">
+                  Forecast updated {forecastUpdated.toLocaleTimeString()}
+                </p>
+              )}
+            </div>
+          )}
         </div>
 
         {/* Crowd Flow Analytics + AI Insights Grid */}

@@ -22,12 +22,21 @@ import {
   CloudRain,
   ArrowUp,
   ArrowDown,
-  UserCheck
+  UserCheck,
+  Zap,
+  Timer,
+  Sparkles
 } from 'lucide-react';
 import { useIncidents } from '../services/incidentContext';
 import { LeafletMap } from './LeafletMap';
 import { IncidentDrawer } from './IncidentDrawer';
 import { Incident } from '../services/incidentManagementService';
+import { useCrowdForecast } from '../hooks/useCrowdForecast';
+import { Zone } from '../types/forecast';
+import { usePredictiveAlerts } from '../hooks/usePredictiveAlerts';
+import { PredictiveAlert } from '../types/alerts';
+import { useGateRecommendations } from '../hooks/useGateRecommendations';
+import type { GateState, ZoneConnection } from '../types/gateRecommendation';
 
 interface LiveMonitoringProps {
   onBack: () => void;
@@ -163,6 +172,116 @@ export function LiveMonitoring({ onBack, setCurrentView }: LiveMonitoringProps) 
       icon: Ambulance
     }
   ]);
+
+  // Crowd Forecasting Integration
+  const mockZones: Zone[] = useMemo(() => [
+    { id: 'z1', name: 'Main Stage', currentDensity: 4.2, capacity: 5000, area: 1200, occupancy: 5040 },
+    { id: 'z2', name: 'Food Court', currentDensity: 3.8, capacity: 2000, area: 500, occupancy: 1900 },
+    { id: 'z3', name: 'Entrance Gate A', currentDensity: 3.2, capacity: 1200, area: 300, occupancy: 960 },
+    { id: 'z4', name: 'Exhibition Hall', currentDensity: 2.1, capacity: 1500, area: 700, occupancy: 1470 },
+  ], []);
+
+  const { forecasts, lastUpdated, isForecasting } = useCrowdForecast({
+    zones: mockZones,
+    context: {
+      timeToEventPeak: 45, // 45 minutes to main event
+      gateStates: { open: gateStatus.normal, closed: gateStatus.closed, congested: gateStatus.congested },
+      weatherFactor: weather.rainProbability < 30 ? 0.9 : 0.6,
+    },
+    enabled: true,
+  });
+
+  // Predictive Alerts Integration
+  const { 
+    activePredictiveAlerts, 
+    acknowledgeAlert,
+    convertToIncident: convertAlertToIncident,
+    alertStatistics,
+    isEvaluating 
+  } = usePredictiveAlerts({
+    forecasts,
+    enabled: true,
+    onIncidentCreated: (incidentId, alert) => {
+      const newEntry: ActivityLogEntry = {
+        id: `log-${Date.now()}`,
+        type: 'alert',
+        message: `Predictive alert converted to incident: ${alert.zoneName}`,
+        timestamp: new Date(),
+        icon: Zap
+      };
+      setActivityLog(prev => [newEntry, ...prev].slice(0, 10));
+    },
+  });
+
+  // Gate Recommendations Integration
+  const mockGateStates: GateState[] = useMemo(() => [
+    { 
+      gateId: 'G1', 
+      gateName: 'Gate A - Main', 
+      zoneId: 'z1',
+      zoneName: 'Main Stage',
+      status: 'open', 
+      currentFlow: 450, 
+      capacity: 500, 
+      utilization: 90
+    },
+    { 
+      gateId: 'G2', 
+      gateName: 'Gate B - North', 
+      zoneId: 'z2',
+      zoneName: 'Food Court',
+      status: 'open', 
+      currentFlow: 380, 
+      capacity: 600, 
+      utilization: 63
+    },
+    { 
+      gateId: 'G3', 
+      gateName: 'Gate C - VIP', 
+      zoneId: 'z1',
+      zoneName: 'Main Stage',
+      status: 'open', 
+      currentFlow: 580, 
+      capacity: 600, 
+      utilization: 97
+    },
+    { 
+      gateId: 'G4', 
+      gateName: 'Gate D - East', 
+      zoneId: 'z4',
+      zoneName: 'Exhibition Hall',
+      status: 'open', 
+      currentFlow: 280, 
+      capacity: 700, 
+      utilization: 40
+    },
+    { 
+      gateId: 'G5', 
+      gateName: 'Gate E - South', 
+      zoneId: 'z3',
+      zoneName: 'Entrance Gate A',
+      status: 'closed', 
+      currentFlow: 0, 
+      capacity: 500, 
+      utilization: 0
+    },
+  ], []);
+
+  const mockZoneConnections: ZoneConnection[] = useMemo(() => [
+    { fromZoneId: 'z1', toZoneId: 'z2', gateId: 'G1', bidirectional: true },
+    { fromZoneId: 'z2', toZoneId: 'z3', gateId: 'G2', bidirectional: true },
+    { fromZoneId: 'z1', toZoneId: 'z4', gateId: 'G3', bidirectional: false },
+    { fromZoneId: 'z4', toZoneId: 'z3', gateId: 'G4', bidirectional: true },
+    { fromZoneId: 'z3', toZoneId: 'z1', gateId: 'G5', bidirectional: false },
+  ], []);
+
+  const { activeRecommendations } = useGateRecommendations({
+    enabled: true,
+    gateStates: mockGateStates,
+    zoneConnections: mockZoneConnections,
+    forecasts,
+    predictiveAlerts: activePredictiveAlerts,
+  });
 
   // Update time every second
   useEffect(() => {
@@ -304,6 +423,24 @@ export function LiveMonitoring({ onBack, setCurrentView }: LiveMonitoringProps) 
               </div>
             </div>
             <div className="flex items-center gap-4">
+              {/* Gate Recommendations Indicator */}
+              {activeRecommendations.length > 0 && (
+                <button
+                  onClick={() => setCurrentView?.('gate-control')}
+                  className="flex items-center gap-2 bg-gradient-to-r from-orange-50 to-amber-50 px-4 py-2 rounded-lg border-2 border-orange-300 hover:border-orange-400 transition-all shadow-md hover:shadow-lg group"
+                  title="View AI gate recommendations"
+                >
+                  <div className="relative">
+                    <Sparkles className="w-4 h-4 text-orange-600 group-hover:scale-110 transition-transform" />
+                    <span className="absolute -top-1 -right-1 w-3 h-3 bg-orange-500 rounded-full animate-ping"></span>
+                  </div>
+                  <div className="flex flex-col items-start">
+                    <span className="text-xs font-semibold text-orange-700">AI Gate Recommendations</span>
+                    <span className="text-xs text-orange-600">{activeRecommendations.length} active</span>
+                  </div>
+                  <ChevronRight className="w-4 h-4 text-orange-600" />
+                </button>
+              )}
               <div className="flex items-center gap-2 bg-emerald-50 px-4 py-2 rounded-lg border border-emerald-200">
                 <div className="w-2 h-2 bg-emerald-500 rounded-full animate-pulse"></div>
                 <span className="text-sm font-semibold text-emerald-700">Live Feed Active</span>
@@ -581,8 +718,138 @@ export function LiveMonitoring({ onBack, setCurrentView }: LiveMonitoringProps) 
             </div>
           </div>
 
-          {/* Right Column: Incident Feed + Weather + Activity Log */}
-          <div className="space-y-6">{/* 4️⃣ Live Incident Feed */}
+          {/* Right Column: Predictive Alerts + Incident Feed + Weather + Activity Log */}
+          <div className="space-y-6">
+            {/* 🔮 Predictive Alerts Panel */}
+            {activePredictiveAlerts.length > 0 && (
+              <div className="bg-white rounded-xl shadow-sm border-2 border-orange-300 overflow-hidden">
+                <div className="bg-gradient-to-r from-orange-500 to-amber-500 px-6 py-3 flex justify-between items-center">
+                  <div className="flex items-center gap-2">
+                    <Zap className="w-5 h-5 text-white" />
+                    <h2 className="text-lg font-bold text-white">Predictive Alerts</h2>
+                    <span className="bg-white/30 px-2 py-0.5 rounded-full text-xs text-white font-bold">
+                      AI-POWERED
+                    </span>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    {isEvaluating && (
+                      <div className="w-2 h-2 bg-white rounded-full animate-pulse" />
+                    )}
+                    <span className="bg-white/20 px-3 py-1 rounded-full text-xs text-white font-bold">
+                      {activePredictiveAlerts.length} Active
+                    </span>
+                  </div>
+                </div>
+                <div className="max-h-[280px] overflow-y-auto p-4 space-y-3 bg-gradient-to-br from-orange-50/50 to-amber-50/30">
+                  {activePredictiveAlerts.slice(0, 4).map((alert) => {
+                    const getSeverityStyle = (severity: string) => {
+                      switch (severity) {
+                        case 'CRITICAL':
+                          return 'border-red-500 bg-red-50/80';
+                        case 'HIGH':
+                          return 'border-orange-500 bg-orange-50/80';
+                        default:
+                          return 'border-amber-400 bg-amber-50/80';
+                      }
+                    };
+
+                    const getSeverityBadge = (severity: string) => {
+                      switch (severity) {
+                        case 'CRITICAL':
+                          return 'bg-red-100 text-red-700 border-red-200';
+                        case 'HIGH':
+                          return 'bg-orange-100 text-orange-700 border-orange-200';
+                        default:
+                          return 'bg-amber-100 text-amber-700 border-amber-200';
+                      }
+                    };
+
+                    return (
+                      <div
+                        key={alert.id}
+                        className={`p-3 rounded-lg border-2 border-dashed transition-all hover:shadow-md ${getSeverityStyle(alert.severity)}`}
+                      >
+                        <div className="flex items-start justify-between gap-2 mb-2">
+                          <div className="flex-1">
+                            <div className="flex items-center gap-2 mb-1 flex-wrap">
+                              <span className={`text-[10px] px-2 py-1 rounded-md border font-bold uppercase ${getSeverityBadge(alert.severity)}`}>
+                                {alert.severity}
+                              </span>
+                              <span className="text-xs text-slate-600 flex items-center gap-1">
+                                <Timer className="w-3 h-3" />
+                                in {alert.predictedTime} min
+                              </span>
+                              <span className="text-xs text-slate-600">
+                                {alert.confidenceScore}% confidence
+                              </span>
+                            </div>
+                            <h4 className="font-bold text-sm text-slate-900 flex items-center gap-1">
+                              <Zap className="w-3 h-3 text-orange-600" />
+                              {alert.zoneName}
+                            </h4>
+                            <p className="text-xs text-slate-600 mt-1">
+                              Predicted density: <strong>{alert.predictedDensity.toFixed(1)} ppl/m²</strong>
+                            </p>
+                          </div>
+                        </div>
+
+                        {alert.potentialOutcome && (
+                          <div className="bg-white/60 rounded px-2 py-1.5 mb-2">
+                            <p className="text-xs text-slate-700 italic">
+                              ⚠️ {alert.potentialOutcome}
+                            </p>
+                          </div>
+                        )}
+
+                        <div className="flex items-center gap-2 mt-2">
+                          {alert.status === 'active' && (
+                            <button
+                              onClick={() => acknowledgeAlert(alert.id)}
+                              className="text-xs px-3 py-1 bg-blue-500 hover:bg-blue-600 text-white rounded transition-colors font-medium"
+                            >
+                              Acknowledge
+                            </button>
+                          )}
+                          {alert.status === 'acknowledged' && (
+                            <span className="text-xs px-2 py-1 bg-blue-100 text-blue-700 rounded font-medium">
+                              ✓ Acknowledged
+                            </span>
+                          )}
+                          <button
+                            onClick={() => setCurrentView && setCurrentView('live-heatmap')}
+                            className="text-xs px-3 py-1 bg-white hover:bg-slate-50 text-slate-700 border border-slate-300 rounded transition-colors font-medium"
+                          >
+                            View Zone
+                          </button>
+                          {alert.severity === 'CRITICAL' && (
+                            <button
+                              onClick={async () => {
+                                if (confirm(`Convert this alert to an incident for ${alert.zoneName}?`)) {
+                                  await convertAlertToIncident(alert.id);
+                                }
+                              }}
+                              className="text-xs px-3 py-1 bg-red-500 hover:bg-red-600 text-white rounded transition-colors font-medium ml-auto"
+                            >
+                              Convert to Incident
+                            </button>
+                          )}
+                        </div>
+                      </div>
+                    );
+                  })}
+                  {activePredictiveAlerts.length > 4 && (
+                    <button
+                      onClick={() => setCurrentView && setCurrentView('alerts')}
+                      className="w-full text-xs text-orange-700 hover:text-orange-800 font-medium py-2 text-center"
+                    >
+                      View all {activePredictiveAlerts.length} alerts →
+                    </button>
+                  )}
+                </div>
+              </div>
+            )}
+
+            {/* 4️⃣ Live Incident Feed */}
             <div className="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden">
               <div className="bg-gradient-to-r from-red-600 to-orange-600 px-6 py-3 flex justify-between items-center">
                 <div className="flex items-center gap-2">
@@ -677,6 +944,76 @@ export function LiveMonitoring({ onBack, setCurrentView }: LiveMonitoringProps) 
                 </div>
               </div>
             </div>
+
+            {/* AI Crowd Forecast Warnings */}
+            {forecasts && forecasts.warnings.length > 0 && (
+              <div className="bg-gradient-to-br from-orange-50 to-red-50 rounded-xl shadow-sm border-2 border-orange-300 p-4 mb-4">
+                <div className="flex items-center gap-2 mb-3">
+                  <div className="p-2 bg-white rounded-lg shadow-sm">
+                    <Zap className="w-5 h-5 text-orange-600" />
+                  </div>
+                  <div className="flex-1">
+                    <h3 className="text-sm font-bold text-slate-900 flex items-center gap-2">
+                      AI Crowd Forecast
+                      <span className="bg-orange-100 text-orange-700 text-[10px] font-bold px-2 py-0.5 rounded-full">
+                        PREDICTIVE
+                      </span>
+                    </h3>
+                  </div>
+                  {isForecasting && (
+                    <div className="w-2 h-2 bg-orange-500 rounded-full animate-pulse"></div>
+                  )}
+                </div>
+                <div className="space-y-2 max-h-[200px] overflow-y-auto">
+                  {forecasts.warnings.slice(0, 3).map((warning) => (
+                    <div 
+                      key={warning.id}
+                      className={`p-3 rounded-lg border-l-4 ${
+                        warning.severity === 'critical' 
+                          ? 'bg-red-50 border-red-500' 
+                          : warning.severity === 'warning'
+                          ? 'bg-orange-50 border-orange-500'
+                          : 'bg-blue-50 border-blue-500'
+                      }`}
+                    >
+                      <div className="flex items-start gap-2">
+                        <AlertTriangle className={`w-4 h-4 mt-0.5 flex-shrink-0 ${
+                          warning.severity === 'critical' ? 'text-red-600' : 'text-orange-600'
+                        }`} />
+                        <div className="flex-1 min-w-0">
+                          <div className="flex items-center gap-2 mb-1">
+                            <span className={`text-[10px] px-2 py-0.5 rounded-md font-bold uppercase ${
+                              warning.severity === 'critical' 
+                                ? 'bg-red-100 text-red-700' 
+                                : 'bg-orange-100 text-orange-700'
+                            }`}>
+                              {warning.severity}
+                            </span>
+                            <div className="flex items-center gap-1 text-[10px] text-slate-600">
+                              <Timer className="w-3 h-3" />
+                              <span>{warning.timeToImpact} min</span>
+                            </div>
+                          </div>
+                          <p className="text-xs font-semibold text-slate-900 mb-1">
+                            {warning.message}
+                          </p>
+                          {warning.recommendedAction && (
+                            <p className="text-[10px] text-slate-600 italic">
+                              → {warning.recommendedAction}
+                            </p>
+                          )}
+                        </div>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+                {lastUpdated && (
+                  <p className="text-[10px] text-slate-500 mt-2 text-right">
+                    Updated {lastUpdated.toLocaleTimeString()}
+                  </p>
+                )}
+              </div>
+            )}
 
             {/* 6️⃣ Live Activity Log */}
             <div className="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden">
