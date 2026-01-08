@@ -37,6 +37,8 @@ import { usePredictiveAlerts } from '../hooks/usePredictiveAlerts';
 import { PredictiveAlert } from '../types/alerts';
 import { useGateRecommendations } from '../hooks/useGateRecommendations';
 import type { GateState, ZoneConnection } from '../types/gateRecommendation';
+import { usePredictiveQueues, getQueueAlertMessage } from '../hooks/usePredictiveQueues';
+import { QueueConfig, ZoneContext, getQueueDisplayName } from '../services/queuePredictionService';
 
 interface LiveMonitoringProps {
   onBack: () => void;
@@ -156,6 +158,7 @@ export function LiveMonitoring({ onBack, setCurrentView }: LiveMonitoringProps) 
   const [currentTime, setCurrentTime] = useState(new Date());
   const [selectedIncidentId, setSelectedIncidentId] = useState<string | null>(null);
   const [showIncidentDrawer, setShowIncidentDrawer] = useState(false);
+  const [mapFilter, setMapFilter] = useState<'all' | 'incidents' | 'teams' | 'density'>('all');
   const [activityLog, setActivityLog] = useState<ActivityLogEntry[]>([
     {
       id: 'log-1',
@@ -283,6 +286,29 @@ export function LiveMonitoring({ onBack, setCurrentView }: LiveMonitoringProps) 
     predictiveAlerts: activePredictiveAlerts,
   });
 
+  // Queue Predictions Integration
+  const queueConfigs: QueueConfig[] = useMemo(() => [
+    { id: 'RR-A', type: 'restroom', zoneId: 'z1', serviceRate: 2.5, maxQueueLength: 20 },
+    { id: 'RR-B', type: 'restroom', zoneId: 'z2', serviceRate: 2.5, maxQueueLength: 20 },
+    { id: 'FS-1', type: 'foodstall', zoneId: 'z2', serviceRate: 1.5, maxQueueLength: 30 },
+    { id: 'FS-2', type: 'foodstall', zoneId: 'z3', serviceRate: 1.8, maxQueueLength: 25 },
+  ], []);
+
+  const queueZoneContext: ZoneContext = useMemo(() => ({
+    adjacency: [
+      { fromZone: 'z1', toZone: 'z2', distance: 50 },
+      { fromZone: 'z2', toZone: 'z3', distance: 75 },
+      { fromZone: 'z3', toZone: 'z4', distance: 60 },
+    ]
+  }), []);
+
+  const { queuePredictions, highRiskQueues } = usePredictiveQueues({
+    queueConfigs,
+    zoneContext: queueZoneContext,
+    enabled: true,
+    updateInterval: 15000
+  });
+
   // Update time every second
   useEffect(() => {
     const interval = setInterval(() => {
@@ -324,7 +350,7 @@ export function LiveMonitoring({ onBack, setCurrentView }: LiveMonitoringProps) 
       });
   }, [incidents]);
 
-  // Map markers
+  // Map markers - filtered based on mapFilter
   const mapMarkers = useMemo(() => {
     const incidentMarkers = incidents
       .filter(i => i.status !== 'resolved')
@@ -334,7 +360,8 @@ export function LiveMonitoring({ onBack, setCurrentView }: LiveMonitoringProps) 
         label: incident.type,
         color: incident.severity === 'critical' ? 'red' :
                incident.severity === 'high' ? 'orange' :
-               incident.severity === 'medium' ? 'yellow' : 'blue'
+               incident.severity === 'medium' ? 'yellow' : 'blue',
+        tooltip: `${incident.type} - ${incident.severity.toUpperCase()}`
       }));
 
     const teamMarkers = teams.map(team => ({
@@ -342,11 +369,21 @@ export function LiveMonitoring({ onBack, setCurrentView }: LiveMonitoringProps) 
       position: team.position,
       label: team.name,
       color: team.type === 'medical' ? 'pink' :
-             team.type === 'security' ? 'blue' : 'green'
+             team.type === 'security' ? 'blue' : 'green',
+      tooltip: `${team.name} - ${team.status.toUpperCase()}`
     }));
 
-    return [...incidentMarkers, ...teamMarkers];
-  }, [incidents, teams]);
+    // Filter based on active filter
+    if (mapFilter === 'incidents') {
+      return incidentMarkers;
+    } else if (mapFilter === 'teams') {
+      return teamMarkers;
+    } else if (mapFilter === 'density') {
+      return []; // No markers for density view, only overlays
+    }
+    
+    return [...incidentMarkers, ...teamMarkers]; // 'all' filter
+  }, [incidents, teams, mapFilter]);
 
   const handleIncidentClick = (incidentId: string) => {
     const incident = incidents.find(i => i.id === incidentId);
@@ -512,6 +549,63 @@ export function LiveMonitoring({ onBack, setCurrentView }: LiveMonitoringProps) 
           </div>
         </div>
 
+        {/* Queue Pressure Alert Banner */}
+        {highRiskQueues.length > 0 && (
+          <div className="mb-6">
+            {highRiskQueues.map(queue => {
+              const queueName = getQueueDisplayName(queue.queueId, queueConfigs.find(c => c.id === queue.queueId)?.type || 'queue');
+              const alertMessage = getQueueAlertMessage(queue, queueName);
+              
+              return (
+                <div
+                  key={queue.queueId}
+                  className="bg-gradient-to-r from-red-50 to-orange-50 border-2 border-red-300 rounded-xl p-4 mb-3 shadow-md"
+                >
+                  <div className="flex items-start justify-between">
+                    <div className="flex items-start gap-3">
+                      <div className="p-2 bg-red-100 rounded-lg mt-0.5">
+                        <AlertTriangle className="w-5 h-5 text-red-600" />
+                      </div>
+                      <div>
+                        <div className="flex items-center gap-2 mb-1">
+                          <h3 className="text-sm font-bold text-red-900">High Queue Pressure Detected</h3>
+                          <span className="px-2 py-0.5 bg-red-600 text-white text-xs font-bold rounded-full">
+                            URGENT
+                          </span>
+                        </div>
+                        <p className="text-sm text-red-800 mb-2">
+                          {alertMessage || `${queueName} experiencing high congestion risk`}
+                        </p>
+                        <div className="flex items-center gap-4 text-xs text-red-700">
+                          <span>Wait Time: ~{Math.round(queue.predictedWaitTime)} min</span>
+                          <span>•</span>
+                          <span>Queue Length: {queue.queueLengthEstimate} people</span>
+                          <span>•</span>
+                          <span>Zone: {queue.zoneId}</span>
+                        </div>
+                        {queue.alternativeQueues.length > 0 && (
+                          <div className="mt-2 p-2 bg-white/60 rounded border border-red-200">
+                            <p className="text-xs text-red-700">
+                              <span className="font-semibold">Suggested Alternative:</span> {queue.alternativeQueues[0].queueId} (~{Math.round(queue.alternativeQueues[0].predictedWaitTime)} min)
+                            </p>
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                    <button
+                      onClick={() => handleQuickAction('Queue Management', 'heatmap')}
+                      className="flex items-center gap-2 px-3 py-1.5 bg-red-600 hover:bg-red-700 text-white text-xs font-medium rounded-lg transition-colors"
+                    >
+                      View Details
+                      <ChevronRight className="w-3 h-3" />
+                    </button>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        )}
+
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
           {/* Left Column: Map + Quick Actions */}
           <div className="lg:col-span-2 space-y-6">
@@ -522,22 +616,228 @@ export function LiveMonitoring({ onBack, setCurrentView }: LiveMonitoringProps) 
                   <MapPin className="w-5 h-5 text-white" />
                   <div>
                     <h2 className="text-lg font-bold text-white">Live Venue Map</h2>
-                    <p className="text-xs text-blue-100">Click markers to view incident or team details</p>
+                    <p className="text-xs text-blue-100">
+                      {mapFilter === 'all' && 'Showing all markers - Click to filter'}
+                      {mapFilter === 'incidents' && 'Showing incidents colored by severity'}
+                      {mapFilter === 'teams' && 'Showing team positions and status'}
+                      {mapFilter === 'density' && 'Showing crowd density zones'}
+                    </p>
                   </div>
                 </div>
                 <div className="flex gap-2 text-xs">
-                  <span className="bg-white/20 px-2 py-1 rounded text-white">Incidents</span>
-                  <span className="bg-white/20 px-2 py-1 rounded text-white">Teams</span>
-                  <span className="bg-white/20 px-2 py-1 rounded text-white">Density</span>
+                  <button
+                    onClick={() => setMapFilter(mapFilter === 'incidents' ? 'all' : 'incidents')}
+                    className={`px-3 py-1.5 rounded transition-all ${
+                      mapFilter === 'incidents'
+                        ? 'bg-red-500 text-white shadow-lg'
+                        : 'bg-white/20 text-white hover:bg-white/30'
+                    }`}
+                  >
+                    <span className="flex items-center gap-1.5">
+                      <AlertTriangle className="w-3.5 h-3.5" />
+                      Incidents
+                    </span>
+                  </button>
+                  <button
+                    onClick={() => setMapFilter(mapFilter === 'teams' ? 'all' : 'teams')}
+                    className={`px-3 py-1.5 rounded transition-all ${
+                      mapFilter === 'teams'
+                        ? 'bg-blue-500 text-white shadow-lg'
+                        : 'bg-white/20 text-white hover:bg-white/30'
+                    }`}
+                  >
+                    <span className="flex items-center gap-1.5">
+                      <Users className="w-3.5 h-3.5" />
+                      Teams
+                    </span>
+                  </button>
+                  <button
+                    onClick={() => setMapFilter(mapFilter === 'density' ? 'all' : 'density')}
+                    className={`px-3 py-1.5 rounded transition-all ${
+                      mapFilter === 'density'
+                        ? 'bg-amber-500 text-white shadow-lg'
+                        : 'bg-white/20 text-white hover:bg-white/30'
+                    }`}
+                  >
+                    <span className="flex items-center gap-1.5">
+                      <Activity className="w-3.5 h-3.5" />
+                      Density
+                    </span>
+                  </button>
                 </div>
               </div>
-              <div className="h-[500px]">
+              <div className="h-[500px] relative">
                 <LeafletMap 
                   markers={mapMarkers}
                   zoom={15}
                   onMarkerClick={handleIncidentClick}
                   height="500px"
                 />
+                
+                {/* Density Overlays - Only shown when density filter is active */}
+                {mapFilter === 'density' && (
+                  <>
+                    {/* Main Stage - HIGH density */}
+                    <div
+                      style={{
+                        position: "absolute",
+                        top: "25%",
+                        left: "45%",
+                        width: "150px",
+                        height: "150px",
+                        backgroundColor: "rgba(220, 38, 38, 0.5)",
+                        borderRadius: "50%",
+                        filter: "blur(50px)",
+                        zIndex: 1000,
+                        pointerEvents: "none",
+                      }}
+                    />
+                    <div
+                      style={{
+                        position: "absolute",
+                        top: "27%",
+                        left: "47%",
+                        zIndex: 1001,
+                        pointerEvents: "none",
+                      }}
+                      className="bg-white rounded-xl p-3 shadow-xl border-2 border-red-300"
+                    >
+                      <p className="text-xs text-slate-900 font-bold mb-1">Main Stage</p>
+                      <div className="flex items-center gap-2">
+                        <div className="w-2 h-2 bg-red-600 rounded-full"></div>
+                        <span className="text-xs text-red-700 font-semibold">HIGH: 90%</span>
+                      </div>
+                      <p className="text-[10px] text-slate-600 mt-1">5040/5000</p>
+                    </div>
+
+                    {/* Food Court - MEDIUM density */}
+                    <div
+                      style={{
+                        position: "absolute",
+                        top: "55%",
+                        left: "25%",
+                        width: "120px",
+                        height: "120px",
+                        backgroundColor: "rgba(245, 158, 11, 0.4)",
+                        borderRadius: "50%",
+                        filter: "blur(40px)",
+                        zIndex: 1000,
+                        pointerEvents: "none",
+                      }}
+                    />
+                    <div
+                      style={{
+                        position: "absolute",
+                        top: "57%",
+                        left: "26%",
+                        zIndex: 1001,
+                        pointerEvents: "none",
+                      }}
+                      className="bg-white rounded-xl p-3 shadow-xl border-2 border-amber-300"
+                    >
+                      <p className="text-xs text-slate-900 font-bold mb-1">Food Court</p>
+                      <div className="flex items-center gap-2">
+                        <div className="w-2 h-2 bg-amber-600 rounded-full"></div>
+                        <span className="text-xs text-amber-700 font-semibold">MEDIUM: 75%</span>
+                      </div>
+                      <p className="text-[10px] text-slate-600 mt-1">1900/2000</p>
+                    </div>
+
+                    {/* Exhibition Hall - LOW density */}
+                    <div
+                      style={{
+                        position: "absolute",
+                        bottom: "25%",
+                        right: "30%",
+                        width: "100px",
+                        height: "100px",
+                        backgroundColor: "rgba(34, 197, 94, 0.3)",
+                        borderRadius: "50%",
+                        filter: "blur(35px)",
+                        zIndex: 1000,
+                        pointerEvents: "none",
+                      }}
+                    />
+                    <div
+                      style={{
+                        position: "absolute",
+                        bottom: "27%",
+                        right: "31%",
+                        zIndex: 1001,
+                        pointerEvents: "none",
+                      }}
+                      className="bg-white rounded-xl p-3 shadow-xl border-2 border-green-300"
+                    >
+                      <p className="text-xs text-slate-900 font-bold mb-1">Exhibition Hall</p>
+                      <div className="flex items-center gap-2">
+                        <div className="w-2 h-2 bg-green-600 rounded-full"></div>
+                        <span className="text-xs text-green-700 font-semibold">LOW: 42%</span>
+                      </div>
+                      <p className="text-[10px] text-slate-600 mt-1">1470/1500</p>
+                    </div>
+
+                    {/* Entrance A - MEDIUM density */}
+                    <div
+                      style={{
+                        position: "absolute",
+                        top: "35%",
+                        right: "20%",
+                        width: "90px",
+                        height: "90px",
+                        backgroundColor: "rgba(251, 191, 36, 0.35)",
+                        borderRadius: "50%",
+                        filter: "blur(30px)",
+                        zIndex: 1000,
+                        pointerEvents: "none",
+                      }}
+                    />
+                    <div
+                      style={{
+                        position: "absolute",
+                        top: "37%",
+                        right: "20%",
+                        zIndex: 1001,
+                        pointerEvents: "none",
+                      }}
+                      className="bg-white rounded-xl p-3 shadow-xl border-2 border-yellow-300"
+                    >
+                      <p className="text-xs text-slate-900 font-bold mb-1">Entrance A</p>
+                      <div className="flex items-center gap-2">
+                        <div className="w-2 h-2 bg-yellow-600 rounded-full"></div>
+                        <span className="text-xs text-yellow-700 font-semibold">MEDIUM: 64%</span>
+                      </div>
+                      <p className="text-[10px] text-slate-600 mt-1">960/1200</p>
+                    </div>
+
+                    {/* Legend for density view */}
+                    <div
+                      style={{
+                        position: "absolute",
+                        bottom: "16px",
+                        left: "16px",
+                        zIndex: 1001,
+                        pointerEvents: "none",
+                      }}
+                      className="bg-white rounded-xl p-4 shadow-xl border border-slate-200"
+                    >
+                      <p className="text-xs text-slate-900 font-bold mb-3">Crowd Density Levels</p>
+                      <div className="space-y-2">
+                        <div className="flex items-center gap-2">
+                          <div className="w-3 h-3 bg-red-500 rounded-full"></div>
+                          <span className="text-xs text-slate-700">HIGH (80-100%)</span>
+                        </div>
+                        <div className="flex items-center gap-2">
+                          <div className="w-3 h-3 bg-amber-500 rounded-full"></div>
+                          <span className="text-xs text-slate-700">MEDIUM (50-79%)</span>
+                        </div>
+                        <div className="flex items-center gap-2">
+                          <div className="w-3 h-3 bg-green-500 rounded-full"></div>
+                          <span className="text-xs text-slate-700">LOW (0-49%)</span>
+                        </div>
+                      </div>
+                    </div>
+                  </>
+                )}
               </div>
             </div>
 

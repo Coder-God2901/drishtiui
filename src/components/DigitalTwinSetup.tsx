@@ -26,8 +26,13 @@ import {
   Truck,
   BarChart3,
   Lightbulb,
-  Brain
+  Brain,
+  MapPinned,
+  Route,
+  Settings,
+  Save,
 } from 'lucide-react';
+import { LeafletMap } from './LeafletMap';
 
 interface DigitalTwinSetupProps {
   onBack: () => void;
@@ -36,6 +41,29 @@ interface DigitalTwinSetupProps {
 export function DigitalTwinSetup({ onBack }: DigitalTwinSetupProps) {
   const [selectedCategory, setSelectedCategory] = useState<string>('all');
   const [timelineView, setTimelineView] = useState<'24h' | '3day' | '7day'>('3day');
+  
+  // Venue graph configuration state
+  const [venueConfig, setVenueConfig] = useState({
+    exits: [
+      { id: 'exit-north', name: 'North Exit', capacity: 200, status: 'configured' },
+      { id: 'exit-south', name: 'South Exit', capacity: 180, status: 'configured' },
+      { id: 'exit-east', name: 'East Exit', capacity: 150, status: 'configured' },
+    ],
+    zones: [
+      { id: 'z-stage', name: 'Main Stage Area', capacity: 500, isCritical: true },
+      { id: 'z-food', name: 'Food Court', capacity: 300, isCritical: false },
+      { id: 'z-seating', name: 'Seating Area', capacity: 400, isCritical: false },
+      { id: 'z-corridor-n', name: 'North Corridor', capacity: 100, isCritical: true },
+      { id: 'z-corridor-s', name: 'South Corridor', capacity: 120, isCritical: true },
+    ],
+  });
+
+  const handleSaveVenueConfig = () => {
+    // In real app, this would persist to backend or localStorage
+    localStorage.setItem('venueGraphConfig', JSON.stringify(venueConfig));
+    console.log('[DigitalTwin] Venue configuration saved:', venueConfig);
+    alert('Venue configuration saved successfully!');
+  };
 
   // Weather Predictions
   const weatherForecast = {
@@ -345,61 +373,94 @@ export function DigitalTwinSetup({ onBack }: DigitalTwinSetupProps) {
               <p className="text-slate-600 text-sm mt-1">AI-generated crowd flow predictions with anomaly detection</p>
             </div>
             <div className="p-6">
-              <div className="relative bg-gradient-to-br from-slate-100 to-slate-200 rounded-xl h-96 flex items-center justify-center overflow-hidden">
-                {/* Map Placeholder */}
-                <div className="absolute inset-0 flex items-center justify-center">
-                  <div className="text-center">
-                    <MapPin className="w-12 h-12 text-slate-400 mx-auto mb-3" />
-                    <p className="text-slate-600">Venue Simulation Map</p>
+              <div className="relative rounded-xl overflow-hidden" style={{ height: "400px" }}>
+                {/* Real Leaflet Map */}
+                <LeafletMap
+                  center={[19.0653, 72.8691]}
+                  zoom={15}
+                  height="400px"
+                  markers={[
+                    {
+                      position: [19.0653, 72.8691],
+                      label: "Main Stage",
+                      color: "red",
+                      tooltip: "High Risk - 8500/10000 capacity",
+                    },
+                    {
+                      position: [19.0648, 72.8698],
+                      label: "Food Court",
+                      color: "orange",
+                      tooltip: "Medium Risk - 2800/3500 capacity",
+                    },
+                    {
+                      position: [19.0658, 72.8685],
+                      label: "VIP Area",
+                      color: "green",
+                      tooltip: "Low Risk - 850/1000 capacity",
+                    },
+                    {
+                      position: [19.066, 72.8675],
+                      label: "Backstage",
+                      color: "purple",
+                      tooltip: "Medium Risk - 165/200 capacity",
+                    },
+                  ]}
+                />
+
+                {/* Crowd Density Overlay */}
+                <div
+                  style={{
+                    position: "absolute",
+                    top: "30%",
+                    left: "48%",
+                    width: "120px",
+                    height: "120px",
+                    backgroundColor: "rgba(220, 38, 38, 0.4)",
+                    borderRadius: "50%",
+                    filter: "blur(40px)",
+                    zIndex: 10,
+                    pointerEvents: "none",
+                  }}
+                />
+                <div
+                  style={{
+                    position: "absolute",
+                    top: "60%",
+                    left: "25%",
+                    width: "100px",
+                    height: "100px",
+                    backgroundColor: "rgba(245, 158, 11, 0.3)",
+                    borderRadius: "50%",
+                    filter: "blur(35px)",
+                    zIndex: 10,
+                    pointerEvents: "none",
+                  }}
+                />
+              </div>
+
+              {/* Legend */}
+              <div className="mt-4 bg-white rounded-lg p-4 border border-slate-200">
+                <p className="text-sm text-slate-900 mb-3">Predicted Crowd Density</p>
+                <div className="space-y-1">
+                  <div className="flex items-center gap-2">
+                    <div className="w-3 h-3 bg-red-500 rounded-full" />
+                    <span className="text-xs text-slate-700">High (80-100%)</span>
                   </div>
-                </div>
-
-                {/* Simulated Density Overlays */}
-                <div className="absolute top-[20%] left-[45%] w-40 h-40 bg-red-500/30 rounded-full blur-3xl" />
-                <div className="absolute top-[50%] left-[25%] w-32 h-32 bg-amber-500/20 rounded-full blur-2xl" />
-                <div className="absolute bottom-[25%] right-[30%] w-36 h-36 bg-yellow-500/15 rounded-full blur-2xl" />
-                <div className="absolute top-[15%] right-[20%] w-24 h-24 bg-orange-500/25 rounded-full blur-xl" />
-
-                {/* Zone Markers */}
-                <div className="absolute top-[22%] left-[47%] bg-red-600 text-white px-3 py-1.5 rounded-lg text-xs shadow-lg border-2 border-white">
-                  Main Stage<br/>
-                  <span className="text-xs opacity-90">Risk: HIGH</span>
-                </div>
-                <div className="absolute top-[52%] left-[27%] bg-amber-600 text-white px-3 py-1.5 rounded-lg text-xs shadow-lg border-2 border-white">
-                  Food Court<br/>
-                  <span className="text-xs opacity-90">Risk: MEDIUM</span>
-                </div>
-                <div className="absolute bottom-[27%] right-[32%] bg-green-600 text-white px-3 py-1.5 rounded-lg text-xs shadow-lg border-2 border-white">
-                  VIP Area<br/>
-                  <span className="text-xs opacity-90">Risk: LOW</span>
-                </div>
-                <div className="absolute top-[17%] right-[22%] bg-red-600 text-white px-3 py-1.5 rounded-lg text-xs shadow-lg border-2 border-white">
-                  Backstage<br/>
-                  <span className="text-xs opacity-90">Risk: HIGH</span>
-                </div>
-
-                {/* Legend */}
-                <div className="absolute bottom-4 left-4 bg-white/95 backdrop-blur-sm rounded-lg p-3 shadow-lg">
-                  <p className="text-xs text-slate-900 mb-2">Crowd Density</p>
-                  <div className="space-y-1">
-                    <div className="flex items-center gap-2">
-                      <div className="w-3 h-3 bg-red-500 rounded-full" />
-                      <span className="text-xs text-slate-700">High (80-100%)</span>
-                    </div>
-                    <div className="flex items-center gap-2">
-                      <div className="w-3 h-3 bg-amber-500 rounded-full" />
-                      <span className="text-xs text-slate-700">Medium (50-80%)</span>
-                    </div>
-                    <div className="flex items-center gap-2">
-                      <div className="w-3 h-3 bg-green-500 rounded-full" />
-                      <span className="text-xs text-slate-700">Low (0-50%)</span>
-                    </div>
+                  <div className="flex items-center gap-2">
+                    <div className="w-3 h-3 bg-amber-500 rounded-full" />
+                    <span className="text-xs text-slate-700">Medium (50-80%)</span>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <div className="w-3 h-3 bg-green-500 rounded-full" />
+                    <span className="text-xs text-slate-700">Low (0-50%)</span>
                   </div>
                 </div>
               </div>
+            </div>
 
-              {/* Zone Predictions */}
-              <div className="mt-6 grid grid-cols-1 md:grid-cols-2 gap-4">
+            {/* Zone Predictions */}
+            <div className="p-6 pt-0">
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 {crowdPredictions.sort((a, b) => b.anomalyProbability - a.anomalyProbability).map((zone, idx) => (
                   <div 
                     key={idx} 
@@ -560,6 +621,193 @@ export function DigitalTwinSetup({ onBack }: DigitalTwinSetupProps) {
                 </div>
               </div>
             ))}
+          </div>
+
+          {/* Venue Graph Configuration */}
+          <div className="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden">
+            <div className="px-6 py-4 border-b border-slate-200 bg-gradient-to-r from-indigo-50 to-purple-50">
+              <div className="flex items-center justify-between">
+                <div>
+                  <h3 className="text-slate-900 text-xl flex items-center gap-2">
+                    <MapPinned className="w-6 h-6 text-indigo-600" />
+                    Venue Graph Configuration
+                  </h3>
+                  <p className="text-slate-600 text-sm mt-1">
+                    Configure exits, zones, and capacity for evacuation simulations
+                  </p>
+                </div>
+                <button
+                  onClick={handleSaveVenueConfig}
+                  className="px-4 py-2 bg-indigo-600 text-white rounded-lg hover:bg-indigo-700 transition-all flex items-center gap-2"
+                >
+                  <Save className="w-4 h-4" />
+                  Save Configuration
+                </button>
+              </div>
+            </div>
+
+            <div className="p-6">
+              <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                {/* Exit Configuration */}
+                <div>
+                  <h4 className="text-slate-900 mb-3 flex items-center gap-2">
+                    <Route className="w-5 h-5 text-green-600" />
+                    Emergency Exits
+                  </h4>
+                  <div className="space-y-3">
+                    {venueConfig.exits.map((exit, idx) => (
+                      <div
+                        key={exit.id}
+                        className="p-4 rounded-xl border-2 border-slate-200 bg-slate-50 hover:border-indigo-300 transition-all"
+                      >
+                        <div className="flex items-start justify-between mb-3">
+                          <div className="flex-1">
+                            <div className="flex items-center gap-2 mb-2">
+                              <input
+                                type="text"
+                                value={exit.name}
+                                onChange={(e) => {
+                                  const updated = [...venueConfig.exits];
+                                  updated[idx].name = e.target.value;
+                                  setVenueConfig({ ...venueConfig, exits: updated });
+                                }}
+                                className="px-3 py-1.5 bg-white border border-slate-300 rounded-lg text-slate-900"
+                              />
+                              <span
+                                className={`px-2 py-1 rounded text-xs ${
+                                  exit.status === 'configured'
+                                    ? 'bg-green-100 text-green-700'
+                                    : 'bg-amber-100 text-amber-700'
+                                }`}
+                              >
+                                {exit.status}
+                              </span>
+                            </div>
+                            <label className="text-xs text-slate-600 block mb-1">
+                              Capacity (people)
+                            </label>
+                            <input
+                              type="number"
+                              value={exit.capacity}
+                              onChange={(e) => {
+                                const updated = [...venueConfig.exits];
+                                updated[idx].capacity = parseInt(e.target.value) || 0;
+                                setVenueConfig({ ...venueConfig, exits: updated });
+                              }}
+                              className="w-full px-3 py-2 bg-white border border-slate-300 rounded-lg text-slate-900"
+                            />
+                          </div>
+                        </div>
+                        <div className="flex items-center gap-2 text-xs text-slate-600">
+                          <CheckCircle2 className="w-4 h-4 text-green-600" />
+                          Ready for evacuation simulations
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+
+                {/* Zone Configuration */}
+                <div>
+                  <h4 className="text-slate-900 mb-3 flex items-center gap-2">
+                    <MapPin className="w-5 h-5 text-blue-600" />
+                    Venue Zones
+                  </h4>
+                  <div className="space-y-3">
+                    {venueConfig.zones.map((zone, idx) => (
+                      <div
+                        key={zone.id}
+                        className={`p-4 rounded-xl border-2 transition-all ${
+                          zone.isCritical
+                            ? 'border-red-200 bg-red-50 hover:border-red-300'
+                            : 'border-slate-200 bg-slate-50 hover:border-blue-300'
+                        }`}
+                      >
+                        <div className="flex items-start justify-between mb-3">
+                          <div className="flex-1">
+                            <div className="flex items-center gap-2 mb-2">
+                              <input
+                                type="text"
+                                value={zone.name}
+                                onChange={(e) => {
+                                  const updated = [...venueConfig.zones];
+                                  updated[idx].name = e.target.value;
+                                  setVenueConfig({ ...venueConfig, zones: updated });
+                                }}
+                                className="px-3 py-1.5 bg-white border border-slate-300 rounded-lg text-slate-900"
+                              />
+                              <label className="flex items-center gap-1.5 cursor-pointer">
+                                <input
+                                  type="checkbox"
+                                  checked={zone.isCritical}
+                                  onChange={(e) => {
+                                    const updated = [...venueConfig.zones];
+                                    updated[idx].isCritical = e.target.checked;
+                                    setVenueConfig({ ...venueConfig, zones: updated });
+                                  }}
+                                  className="w-4 h-4 rounded border-slate-300"
+                                />
+                                <span className="text-xs text-slate-700">Critical</span>
+                              </label>
+                            </div>
+                            <label className="text-xs text-slate-600 block mb-1">
+                              Capacity (people)
+                            </label>
+                            <input
+                              type="number"
+                              value={zone.capacity}
+                              onChange={(e) => {
+                                const updated = [...venueConfig.zones];
+                                updated[idx].capacity = parseInt(e.target.value) || 0;
+                                setVenueConfig({ ...venueConfig, zones: updated });
+                              }}
+                              className="w-full px-3 py-2 bg-white border border-slate-300 rounded-lg text-slate-900"
+                            />
+                          </div>
+                        </div>
+                        {zone.isCritical && (
+                          <div className="flex items-center gap-2 text-xs text-red-700">
+                            <AlertTriangle className="w-4 h-4" />
+                            Critical corridor - priority in evacuation routes
+                          </div>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              </div>
+
+              {/* Configuration Summary */}
+              <div className="mt-6 p-5 rounded-xl bg-gradient-to-r from-indigo-50 to-purple-50 border border-indigo-200">
+                <h4 className="text-indigo-900 mb-3 flex items-center gap-2">
+                  <Settings className="w-5 h-5" />
+                  Configuration Summary
+                </h4>
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-4 text-sm">
+                  <div>
+                    <p className="text-indigo-700 mb-1">Total Exits</p>
+                    <p className="text-2xl text-indigo-900">{venueConfig.exits.length}</p>
+                  </div>
+                  <div>
+                    <p className="text-indigo-700 mb-1">Total Zones</p>
+                    <p className="text-2xl text-indigo-900">{venueConfig.zones.length}</p>
+                  </div>
+                  <div>
+                    <p className="text-indigo-700 mb-1">Critical Corridors</p>
+                    <p className="text-2xl text-indigo-900">
+                      {venueConfig.zones.filter((z) => z.isCritical).length}
+                    </p>
+                  </div>
+                </div>
+                <div className="mt-4 p-3 bg-white rounded-lg border border-indigo-200">
+                  <p className="text-sm text-indigo-800">
+                    <Info className="w-4 h-4 inline mr-2" />
+                    This configuration will be used for Digital Twin evacuation simulations in Live
+                    Operations. Changes are saved locally and persist across sessions.
+                  </p>
+                </div>
+              </div>
+            </div>
           </div>
 
           {/* Weather Timeline */}

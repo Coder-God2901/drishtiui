@@ -17,6 +17,7 @@ import { EventHub, DetailView } from "./components/EventHub";
 import { OperationsCommandCenter } from "./components/OperationsCommandCenter";
 import { EventCommandCenter } from "./components/EventCommandCenter";
 import { AttendeeDashboard } from "./components/AttendeeDashboard";
+import { SafeRouteNavigation } from "./components/SafeRouteNavigation";
 import { FAQChatbot } from "./components/FAQChatbot";
 import VolunteerManagement from "./components/VolunteerManagement";
 import LandingPage from "./components/LandingPage";
@@ -24,7 +25,7 @@ import { Login } from "./components/Login";
 import { OrganizerHome } from "./components/OrganizerHome";
 import { IncidentProvider } from "./services/incidentContext";
 
-type AppState = "landing" | "login" | "dashboard";
+type AppState = "landing" | "login" | "dashboard" | "safe-route";
 
 export default function App() {
   const [appState, setAppState] = useState<AppState>("landing");
@@ -82,6 +83,12 @@ export default function App() {
   }
 
   // Show dashboard (existing code)
+  if (appState === "safe-route" && viewMode === "attendee") {
+    return (
+      <SafeRouteNavigation onBack={() => setAppState("dashboard")} />
+    );
+  }
+
   if (viewMode === "attendee") {
     return (
       <IncidentProvider>
@@ -91,6 +98,7 @@ export default function App() {
             setAppState("landing");
             setViewMode("organizer");
           }}
+          onNavigateToSafeRoute={() => setAppState("safe-route")}
         />
 
         {/* FAQ Floating Button */}

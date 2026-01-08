@@ -398,6 +398,8 @@ export function IndoorNavigationMap({
           {/* Enhanced Navigation Path with gradient and glow */}
           <svg
             className="absolute inset-0 w-full h-full pointer-events-none z-10"
+            viewBox="0 0 100 100"
+            preserveAspectRatio="none"
             style={{
               filter: "drop-shadow(0 0 15px rgba(59, 130, 246, 0.8))",
             }}
@@ -454,11 +456,11 @@ export function IndoorNavigationMap({
               </filter>
             </defs>
             <path
-              d="M 50% 66% Q 45% 58%, 38% 52%"
+              d="M 50 66 Q 45 58, 38 52"
               stroke="url(#pathGradient)"
-              strokeWidth="6"
+              strokeWidth="1.5"
               fill="none"
-              strokeDasharray="20,10"
+              strokeDasharray="4,2"
               markerEnd="url(#arrowhead-enhanced)"
               strokeLinecap="round"
               filter="url(#glow)"
